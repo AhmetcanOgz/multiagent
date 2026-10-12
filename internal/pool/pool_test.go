@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ahmetinho/multiagent/internal/cli"
+	"github.com/AhmetcanOgz/multiagent/internal/cli"
 )
 
 func lane(p, acc string) *Lane { return &Lane{Provider: p, Account: acc, Adapter: cli.Claude{}} }

@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ahmetinho/multiagent/internal/cli"
+	"github.com/AhmetcanOgz/multiagent/internal/cli"
 )
 
 type clock struct{ t time.Time }

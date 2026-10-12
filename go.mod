@@ -1,4 +1,4 @@
-module github.com/ahmetinho/multiagent
+module github.com/AhmetcanOgz/multiagent
 
 go 1.24.7
 

@@ -12,9 +12,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/ahmetinho/multiagent/internal/cli"
-	"github.com/ahmetinho/multiagent/internal/limits"
-	"github.com/ahmetinho/multiagent/internal/pool"
+	"github.com/AhmetcanOgz/multiagent/internal/cli"
+	"github.com/AhmetcanOgz/multiagent/internal/limits"
+	"github.com/AhmetcanOgz/multiagent/internal/pool"
 )
 
 type State string

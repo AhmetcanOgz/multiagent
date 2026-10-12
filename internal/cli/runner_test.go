@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ahmetinho/multiagent/internal/cli"
-	"github.com/ahmetinho/multiagent/internal/testutil"
+	"github.com/AhmetcanOgz/multiagent/internal/cli"
+	"github.com/AhmetcanOgz/multiagent/internal/testutil"
 )
 
 func req(t *testing.T, provider string, env ...string) cli.Request {

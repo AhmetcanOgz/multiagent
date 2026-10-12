@@ -19,12 +19,12 @@ import (
 	"strings"
 	"syscall"
 
-	"github.com/ahmetinho/multiagent/internal/cli"
-	"github.com/ahmetinho/multiagent/internal/config"
-	"github.com/ahmetinho/multiagent/internal/limits"
-	"github.com/ahmetinho/multiagent/internal/orchestrator"
-	"github.com/ahmetinho/multiagent/internal/pool"
-	"github.com/ahmetinho/multiagent/internal/tui"
+	"github.com/AhmetcanOgz/multiagent/internal/cli"
+	"github.com/AhmetcanOgz/multiagent/internal/config"
+	"github.com/AhmetcanOgz/multiagent/internal/limits"
+	"github.com/AhmetcanOgz/multiagent/internal/orchestrator"
+	"github.com/AhmetcanOgz/multiagent/internal/pool"
+	"github.com/AhmetcanOgz/multiagent/internal/tui"
 )
 
 //go:embed example.yaml

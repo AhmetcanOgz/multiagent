@@ -10,7 +10,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/ahmetinho/multiagent/internal/cli"
+	"github.com/AhmetcanOgz/multiagent/internal/cli"
 )
 
 // Lane bir provider + hesap çiftidir. Rate limitler hesap başına işler,

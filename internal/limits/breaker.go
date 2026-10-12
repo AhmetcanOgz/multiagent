@@ -12,7 +12,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/ahmetinho/multiagent/internal/cli"
+	"github.com/AhmetcanOgz/multiagent/internal/cli"
 )
 
 type BreakerConfig struct {

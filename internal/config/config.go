@@ -11,7 +11,7 @@ import (
 
 	"github.com/goccy/go-yaml"
 
-	"github.com/ahmetinho/multiagent/internal/cli"
+	"github.com/AhmetcanOgz/multiagent/internal/cli"
 )
 
 // Account aynı provider'ın ayrı bir hesabı. Her CLI hesap dizinini env ile seçer:

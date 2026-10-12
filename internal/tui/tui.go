@@ -16,9 +16,9 @@ import (
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/ahmetinho/multiagent/internal/limits"
-	"github.com/ahmetinho/multiagent/internal/orchestrator"
-	"github.com/ahmetinho/multiagent/internal/pool"
+	"github.com/AhmetcanOgz/multiagent/internal/limits"
+	"github.com/AhmetcanOgz/multiagent/internal/orchestrator"
+	"github.com/AhmetcanOgz/multiagent/internal/pool"
 )
 
 // Run TUI'yi başlatır; kullanıcı çıkana kadar bloklar. Çıkışta çalışan job'lar iptal edilir.

@@ -45,6 +45,12 @@ go build -o multiagent ./cmd/multiagent
 ./multiagent check    # config'i ve CLI'ları doğrular
 ```
 
+Klonlamadan kurmak için (repo private olduğu için `GOPRIVATE` gerekir):
+
+```sh
+GOPRIVATE=github.com/AhmetcanOgz go install github.com/AhmetcanOgz/multiagent/cmd/multiagent@latest
+```
+
 ## Kullanım
 
 ```sh

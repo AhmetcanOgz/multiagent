@@ -10,11 +10,11 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/ahmetinho/multiagent/internal/cli"
-	"github.com/ahmetinho/multiagent/internal/limits"
-	"github.com/ahmetinho/multiagent/internal/orchestrator"
-	"github.com/ahmetinho/multiagent/internal/pool"
-	"github.com/ahmetinho/multiagent/internal/testutil"
+	"github.com/AhmetcanOgz/multiagent/internal/cli"
+	"github.com/AhmetcanOgz/multiagent/internal/limits"
+	"github.com/AhmetcanOgz/multiagent/internal/orchestrator"
+	"github.com/AhmetcanOgz/multiagent/internal/pool"
+	"github.com/AhmetcanOgz/multiagent/internal/testutil"
 )
 
 func send(m tea.Model, msgs ...tea.Msg) tea.Model {
