@@ -45,9 +45,11 @@ go build -o multiagent ./cmd/multiagent
 ./multiagent check    # config'i ve CLI'ları doğrular
 ```
 
-Klonlamadan kurmak için (repo private olduğu için `GOPRIVATE` gerekir):
+Klonlamadan kurmak için: repo private olduğundan `GOPRIVATE` gerekir, ayrıca Go modülü HTTPS ile
+çektiği için GitHub adresini SSH'a yönlendirmek gerekir (GitHub'da SSH anahtarın tanımlı olmalı):
 
 ```sh
+git config --global url."git@github.com:".insteadOf "https://github.com/"
 GOPRIVATE=github.com/AhmetcanOgz go install github.com/AhmetcanOgz/multiagent/cmd/multiagent@latest
 ```
 
