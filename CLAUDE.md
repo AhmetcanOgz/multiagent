@@ -80,8 +80,7 @@ Known gotchas:
 
 ## TODO (next)
 
-1. The project is not a git repository yet (`git init` + first commit is the user's call).
-2. Antigravity: `cache_read_tokens` was always 0 in test runs, so it is unknown whether `input_tokens` includes it.
+1. Antigravity: `cache_read_tokens` was always 0 in test runs, so it is unknown whether `input_tokens` includes it.
    Token use is high (163k for a small test-writing task).
-3. Antigravity: multiple accounts are not possible; the CLI documents no config-dir override and keeps auth in the keyring.
-4. `commands.deny` rules are only added to agy's settings.json, never removed when deleted from the config.
+2. Antigravity: multiple accounts are not possible; the CLI documents no config-dir override and keeps auth in the keyring.
+3. `commands.deny` rules are only added to agy's settings.json, never removed when deleted from the config.
