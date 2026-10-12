@@ -1,0 +1,8 @@
+# derlenmiş binary
+/multiagent
+
+# kişisel konfigürasyon (şablon: cmd/multiagent/example.yaml)
+/multiagent.yaml
+
+.idea/
+.DS_Store
