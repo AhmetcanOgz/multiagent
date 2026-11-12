@@ -124,3 +124,17 @@ func TestAcquireWaitsAndCancels(t *testing.T) {
 		t.Fatal("iptal hatası bekleniyordu")
 	}
 }
+
+func TestSetActivityShowsUntilRelease(t *testing.T) {
+	p := New()
+	p.Add(lane("claude", "a"), 1)
+	w := p.TryAcquire(nil, nil)
+	w.SetActivity("verify", "doğrulama: go test ./...")
+	if i := w.Info(); i.ActivityKind != "verify" || i.Activity != "doğrulama: go test ./..." {
+		t.Errorf("info = %+v", i)
+	}
+	p.Release(w)
+	if i := w.Info(); i.ActivityKind != "" || i.Activity != "" {
+		t.Errorf("release sonrası etkinlik kaldı: %+v", i)
+	}
+}

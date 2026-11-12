@@ -241,6 +241,8 @@ func (m model) agents() []string {
 			if w.Activity != "" {
 				detail += "  " + sDim.Render(w.Activity)
 			}
+		} else if w.Activity != "" {
+			detail = sDim.Render(w.Activity)
 		} else if w.LastErr != "" {
 			detail = sBad.Render("son hata: " + oneLine(w.LastErr))
 		}

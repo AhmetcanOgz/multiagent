@@ -208,26 +208,37 @@ func TestClaudePermissionArgs(t *testing.T) {
 
 func TestSyncAntigravityPermissions(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "settings.json")
-	os.WriteFile(path, []byte(`{"trustedWorkspaces":["/x"],"permissions":{"allow":["command(ls)","read_file(/var)"]}}`), 0o600)
+	os.WriteFile(path, []byte(`{"trustedWorkspaces":["/x"],"permissions":{"allow":["command(ls)","read_file(/var)","command(elle)"]}}`), 0o600)
+	read := func() (allow, deny string, trusted int) {
+		b, _ := os.ReadFile(path)
+		var got struct {
+			TrustedWorkspaces []string `json:"trustedWorkspaces"`
+			Permissions       struct{ Allow, Deny []string }
+		}
+		if err := json.Unmarshal(b, &got); err != nil {
+			t.Fatal(err)
+		}
+		return strings.Join(got.Permissions.Allow, ","), strings.Join(got.Permissions.Deny, ","), len(got.TrustedWorkspaces)
+	}
 
-	added, err := SyncAntigravityPermissions(path, []string{"ls", "go"}, []string{"sudo"})
-	if err != nil || added != 2 {
-		t.Fatalf("added=%d err=%v", added, err)
+	added, removed, err := SyncAntigravityPermissions(path, []string{"ls", "go"}, []string{"sudo"})
+	if err != nil || added != 2 || removed != 0 {
+		t.Fatalf("added=%d removed=%d err=%v", added, removed, err)
 	}
-	b, _ := os.ReadFile(path)
-	var got struct {
-		TrustedWorkspaces []string `json:"trustedWorkspaces"`
-		Permissions       struct{ Allow, Deny []string }
+	if a, d, n := read(); a != "command(ls),read_file(/var),command(elle),command(go)" || d != "command(sudo)" || n != 1 {
+		t.Errorf("allow=%s deny=%s trusted=%d", a, d, n)
 	}
-	if err := json.Unmarshal(b, &got); err != nil {
-		t.Fatal(err)
+	if added, removed, _ := SyncAntigravityPermissions(path, []string{"ls", "go"}, []string{"sudo"}); added+removed != 0 {
+		t.Errorf("ikinci eşitleme değişiklik yaptı: +%d -%d", added, removed)
 	}
-	if strings.Join(got.Permissions.Allow, ",") != "command(ls),read_file(/var),command(go)" ||
-		strings.Join(got.Permissions.Deny, ",") != "command(sudo)" || len(got.TrustedWorkspaces) != 1 {
-		t.Errorf("settings = %s", b)
+
+	// Config'den çıkarılan kurallar silinir; harness'ın hiç yönetmediği kurallara dokunulmaz.
+	added, removed, err = SyncAntigravityPermissions(path, []string{"go"}, nil)
+	if err != nil || added != 0 || removed != 2 {
+		t.Fatalf("added=%d removed=%d err=%v", added, removed, err)
 	}
-	if added, _ := SyncAntigravityPermissions(path, []string{"ls", "go"}, []string{"sudo"}); added != 0 {
-		t.Errorf("ikinci eşitlemede %d kural eklendi", added)
+	if a, d, _ := read(); a != "read_file(/var),command(elle),command(go)" || d != "" {
+		t.Errorf("silme sonrası allow=%s deny=%s", a, d)
 	}
 }
 

@@ -605,11 +605,16 @@ func (o *Orchestrator) runSubtask(ctx context.Context, j *Job, st *Subtask) {
 
 		if err == nil && !res.IsError {
 			busy := othersInAgent(j, st)
+			if o.opt.Verify != "" {
+				w.SetActivity("verify", "doğrulama: "+o.opt.Verify)
+			}
 			out, verr := o.verify(ctx)
 			// Kırmızı sonuç başka bir agent'ın yarım işinden olabilir: onlar bitince bir kez daha bak.
 			if verr != nil && ctx.Err() == nil && (busy || othersInAgent(j, st)) {
 				o.Log.Printf("%s doğrulama başarısız, çalışan diğer agent'lar bekleniyor", label)
+				w.SetActivity("wait", "diğer agent'lar bekleniyor")
 				waitOthers(ctx, j, st)
+				w.SetActivity("verify", "doğrulama: "+o.opt.Verify)
 				out, verr = o.verify(ctx)
 			}
 			if ctx.Err() != nil {

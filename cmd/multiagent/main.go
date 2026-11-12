@@ -2,6 +2,7 @@
 // bir orchestrator altında paralel çalıştırır.
 //
 //	multiagent                  TUI
+//	multiagent -web             TUI + tarayıcıda canlı ofis (http://127.0.0.1:7777)
 //	multiagent run [-v] "görev" arayüzsüz çalıştır, raporu stdout'a yaz (-v: araç çağrılarını logla)
 //	multiagent check            CLI'ları ve konfigürasyonu kontrol et
 //	multiagent init             örnek multiagent.yaml oluştur
@@ -13,9 +14,12 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"net"
+	"net/http"
 	"os"
 	"os/exec"
 	"os/signal"
+	"path/filepath"
 	"strings"
 	"syscall"
 
@@ -25,6 +29,7 @@ import (
 	"github.com/AhmetcanOgz/multiagent/internal/orchestrator"
 	"github.com/AhmetcanOgz/multiagent/internal/pool"
 	"github.com/AhmetcanOgz/multiagent/internal/tui"
+	"github.com/AhmetcanOgz/multiagent/internal/web"
 )
 
 //go:embed example.yaml
@@ -40,8 +45,10 @@ func main() {
 func run() error {
 	cfgPath := flag.String("config", "", "konfigürasyon dosyası (varsayılan: ./multiagent.yaml)")
 	verboseFlag := flag.Bool("v", false, "agent'ların araç çağrılarını logla (TUI ve run)")
+	webFlag := flag.Bool("web", false, "agent'ları tarayıcıda canlı ofis olarak göster")
+	webAddr := flag.String("web-addr", "127.0.0.1:7777", "-web için dinlenecek adres")
 	flag.Usage = func() {
-		fmt.Fprintf(os.Stderr, "kullanım: multiagent [-config dosya] [-v] [run [-v] \"görev\" | check | init]\n\n")
+		fmt.Fprintf(os.Stderr, "kullanım: multiagent [-config dosya] [-v] [-web] [run [-v] \"görev\" | check | init]\n\n")
 		flag.PrintDefaults()
 	}
 	flag.Parse()
@@ -87,6 +94,19 @@ func run() error {
 	}
 	o := build(cfg, orchestrator.NewLogBuffer(1000, echo), verbose)
 
+	title := cfg.WorkDir
+	if *webFlag {
+		ln, err := net.Listen("tcp", *webAddr)
+		if err != nil {
+			return fmt.Errorf("web arayüzü başlatılamadı: %w", err)
+		}
+		defer ln.Close()
+		go func() { _ = http.Serve(ln, web.Handler(o, cfg.WorkDir)) }()
+		url := "http://" + ln.Addr().String()
+		fmt.Fprintln(os.Stderr, "ofis:", url)
+		title += "   ofis: " + url
+	}
+
 	if headless {
 		task := strings.TrimSpace(strings.Join(args[1:], " "))
 		if task == "" {
@@ -103,7 +123,7 @@ func run() error {
 		flag.Usage()
 		return fmt.Errorf("bilinmeyen komut %q", args[0])
 	}
-	return tui.Run(ctx, o, cfg.WorkDir)
+	return tui.Run(ctx, o, title)
 }
 
 // build konfigürasyondan pool, planlayıcı ve orchestrator'ı kurar.
@@ -170,19 +190,23 @@ func build(cfg *config.Config, log *orchestrator.LogBuffer, verbose bool) *orche
 	}, log)
 }
 
-// syncAntigravity commands listesini agy'nin ayar dosyasına işler (yalnızca eksik kuralları ekler).
+// syncAntigravity commands listesini agy'nin ayar dosyasıyla eşitler.
 func syncAntigravity(cfg *config.Config) {
 	p, ok := cfg.Providers["antigravity"]
-	if !ok || !p.IsEnabled() || len(cfg.Commands.Allow)+len(cfg.Commands.Deny) == 0 {
+	if !ok || !p.IsEnabled() {
+		return
+	}
+	// agy hiç kurulmadıysa ayar dizinini biz oluşturmayalım.
+	if _, err := os.Stat(filepath.Dir(cli.AntigravitySettingsPath())); err != nil {
 		return
 	}
 	path := cli.AntigravitySettingsPath()
-	added, err := cli.SyncAntigravityPermissions(path, cfg.Commands.Allow, cfg.Commands.Deny)
+	added, removed, err := cli.SyncAntigravityPermissions(path, cfg.Commands.Allow, cfg.Commands.Deny)
 	switch {
 	case err != nil:
 		fmt.Fprintf(os.Stderr, "uyarı: antigravity izinleri yazılamadı: %v\n", err)
-	case added > 0:
-		fmt.Fprintf(os.Stderr, "antigravity izinleri: %d kural eklendi (%s)\n", added, path)
+	case added+removed > 0:
+		fmt.Fprintf(os.Stderr, "antigravity izinleri: %d kural eklendi, %d kural silindi (%s)\n", added, removed, path)
 	}
 }
 

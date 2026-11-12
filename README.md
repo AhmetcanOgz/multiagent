@@ -62,6 +62,20 @@ GOPRIVATE=github.com/AhmetcanOgz go install github.com/AhmetcanOgz/multiagent/cm
 ./multiagent -config baska.yaml    # farklı config dosyası
 ```
 
+### Canlı ofis
+
+`-web` ile harness, agent'ların o an ne yaptığını tarayıcıda küçük bir piksel ofis olarak gösterir:
+
+```sh
+./multiagent -web                  # TUI ile birlikte, http://127.0.0.1:7777
+./multiagent -web run "görev"      # headless modda da çalışır
+```
+
+Her worker bir masada oturur; okurken, yazarken, komut çalıştırırken, doğrulama beklerken ya da limit
+molasındayken ne yaptığı konuşma balonunda görünür. Planlayıcı görevleri beyaz tahtaya yapışkan not olarak
+asar. Sayfa salt okunurdur, görevler yine terminalden verilir. Adres `-web-addr` ile değişir.
+Agent çalıştırmadan görmek için `http://127.0.0.1:7777/?demo` adresini aç.
+
 TUI tuşları: `enter` görev gönder, `tab` Log ve Rapor arasında geç, `ctrl+n` / `ctrl+p` görev seç,
 `ctrl+x` seçili görevi iptal et, `ctrl+c` çık.
 
@@ -109,7 +123,7 @@ providers:
 | Provider | Nasıl uygulanır |
 |---|---|
 | `claude` | `--allowedTools` ve `--disallowedTools` flag'leri olarak verilir |
-| `antigravity` | Açılışta `~/.gemini/antigravity-cli/settings.json` dosyasına eksik kurallar eklenir |
+| `antigravity` | Açılışta `~/.gemini/antigravity-cli/settings.json` dosyasıyla eşitlenir |
 | `codex` | Etkilenmez; sandbox ile sınırlanır (çalışma dizini dışına yazamaz, ağ kapalı) |
 
 Liste ayrıca Claude ve Antigravity agent'larına prompt'ta bildirilir.
@@ -144,6 +158,7 @@ Antigravity tek hesapla çalışır.
 | `internal/orchestrator` | Planlama, DAG zamanlama, failover, doğrulama, rapor |
 | `internal/config` | YAML okuma, varsayılanlar, doğrulama |
 | `internal/tui` | Terminal arayüzü |
+| `internal/web` | Tarayıcıdaki canlı ofis görünümü |
 | `internal/testutil/fakecli` | Testler için üç CLI'ın formatını konuşan sahte CLI |
 
 CLI'lar etkileşimli modda TTY bekledikleri için uzun yaşayan process olarak sürülmez. Her tur ayrı bir

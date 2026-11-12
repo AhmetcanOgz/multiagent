@@ -55,6 +55,7 @@ type Worker struct {
 	sessionID string
 	task      string
 	activity  string
+	actKind   string
 	lastErr   string
 	stats     Stats
 }
@@ -66,16 +67,18 @@ func NewWorker(id string, lane *Lane) *Worker {
 
 // WorkerInfo worker'ın anlık kopyası (TUI ve log için).
 type WorkerInfo struct {
-	ID        string
-	Lane      string
-	Provider  string
-	Model     string
-	Status    Status
-	Task      string
-	Activity  string
-	LastErr   string
-	SessionID string
-	Stats     Stats
+	ID       string
+	Lane     string
+	Provider string
+	Model    string
+	Status   Status
+	Task     string
+	Activity string
+	// ActivityKind etkinliğin türü: start | text | tool | verify | wait ("" = yok).
+	ActivityKind string
+	LastErr      string
+	SessionID    string
+	Stats        Stats
 }
 
 func (w *Worker) Info() WorkerInfo {
@@ -83,7 +86,7 @@ func (w *Worker) Info() WorkerInfo {
 	defer w.mu.Unlock()
 	return WorkerInfo{
 		ID: w.ID, Lane: w.Lane.Key(), Provider: w.Lane.Provider, Model: w.Lane.Model,
-		Status: w.status, Task: w.task, Activity: w.activity, LastErr: w.lastErr,
+		Status: w.status, Task: w.task, Activity: w.activity, ActivityKind: w.actKind, LastErr: w.lastErr,
 		SessionID: w.sessionID, Stats: w.stats,
 	}
 }
@@ -101,7 +104,7 @@ type RunOptions struct {
 func (w *Worker) Run(ctx context.Context, prompt string, opt RunOptions) (cli.Result, error) {
 	w.mu.Lock()
 	w.task = opt.TaskLabel
-	w.activity = "başlıyor"
+	w.activity, w.actKind = "başlıyor", "start"
 	sid := opt.SessionID
 	if sid == "" && opt.KeepSession {
 		sid = w.sessionID
@@ -133,7 +136,7 @@ func (w *Worker) Run(ctx context.Context, prompt string, opt RunOptions) (cli.Re
 	w.stats.Tasks++
 	w.stats.Usage.Add(res.Usage)
 	w.stats.CostUSD += res.CostUSD
-	w.activity = ""
+	w.activity, w.actKind = "", ""
 	w.task = ""
 	if err != nil || res.IsError {
 		w.stats.Failures++
@@ -148,20 +151,25 @@ func (w *Worker) Run(ctx context.Context, prompt string, opt RunOptions) (cli.Re
 }
 
 func (w *Worker) noteActivity(ev cli.Event) {
-	var a string
+	var a, kind string
 	switch ev.Kind {
 	case cli.EventText:
-		a = firstLine(ev.Text, 100)
+		a, kind = firstLine(ev.Text, 100), "text"
 	case cli.EventTool:
-		a = "araç: " + ev.Text
+		a, kind = "araç: "+ev.Text, "tool"
 	default:
 		return
 	}
 	if a == "" {
 		return
 	}
+	w.SetActivity(kind, a)
+}
+
+// SetActivity worker'ın o an ne yaptığını arayüzler için kaydeder (CLI turu dışındaki işler dahil).
+func (w *Worker) SetActivity(kind, text string) {
 	w.mu.Lock()
-	w.activity = a
+	w.activity, w.actKind = text, kind
 	w.mu.Unlock()
 }
 
@@ -289,6 +297,7 @@ func (p *Pool) Acquire(ctx context.Context, order []string, ok Filter, recheck t
 func (p *Pool) Release(w *Worker) {
 	w.mu.Lock()
 	w.status = StatusIdle
+	w.task, w.activity, w.actKind = "", "", ""
 	w.mu.Unlock()
 
 	p.mu.Lock()

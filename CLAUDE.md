@@ -47,11 +47,15 @@ No em dashes in prose.
   - A turn aborted by a denied command (`Result.Denied`, antigravity only) keeps the worker and resumes the session
     telling the agent which command was denied; it consumes an attempt and does not count against the breaker.
   - `commands.allow` / `commands.deny` (top-level config): single source for shell command prefixes. Becomes
-    `--allowedTools`/`--disallowedTools` for claude (appended last), is merged additively into agy's settings.json at
-    startup, and is told to the agent in the prompt (`Lane.AllowedCommands`). Codex is unaffected (sandbox).
+    `--allowedTools`/`--disallowedTools` for claude (appended last), is synced into agy's settings.json at startup
+    (rules it added earlier and that left the config are removed; tracked in `multiagent-managed.json` next to it), and is told to the agent in the prompt (`Lane.AllowedCommands`). Codex is unaffected (sandbox).
   - `-v` (global or `run -v`) logs each tool call with its command line, in the TUI log too.
 - `internal/config`: YAML (goccy/go-yaml, strict). Multiple accounts per provider via
   `CLAUDE_CONFIG_DIR` / `CODEX_HOME` (`home:` shortcut; not supported for antigravity).
+- `internal/web`: read-only browser view (`-web`, default `127.0.0.1:7777`). `GET /api/state` returns `Snapshot` plus
+  log tail; `office.html` (embedded, no external assets) polls it every 500ms and draws a pixel-art office on a canvas:
+  one desk per worker, planner at the whiteboard, speech bubbles from `WorkerInfo.Activity`/`ActivityKind`
+  (start | text | tool | verify | wait). Open with `?demo` to preview with synthetic state and no agents.
 - `internal/testutil/fakecli`: fake CLI that speaks all three formats (claude, codex, antigravity); modes via env
   (FAKE_MODE ok|ratelimit|fail|hang|noresult, FAKE_PLAN, FAKE_DELAY_MS, FAKE_LOG).
 
@@ -77,10 +81,10 @@ Known gotchas:
   of a `&&`/`|` chain must match, `$(...)` disables prefix matching, and `deny` beats `allow`. Verified on real runs.
   Interpreters on the list (`python`, `go run`, `dotnet run/test`) can still execute arbitrary code.
 - Codex sandbox is enforced on resumed sessions too (verified: write inside workdir ok, outside not created).
+- Antigravity always reported `cache_read_tokens: 0` in real runs, so nothing is subtracted from `input_tokens`;
+  its token use is high (163k for a small test-writing task).
+- Antigravity has no multi-account support: the CLI documents no config-dir override and keeps auth in the keyring.
 
 ## TODO (next)
 
-1. Antigravity: `cache_read_tokens` was always 0 in test runs, so it is unknown whether `input_tokens` includes it.
-   Token use is high (163k for a small test-writing task).
-2. Antigravity: multiple accounts are not possible; the CLI documents no config-dir override and keeps auth in the keyring.
-3. `commands.deny` rules are only added to agy's settings.json, never removed when deleted from the config.
+1. Web office is read-only: tasks are still submitted from the TUI or `run`.
