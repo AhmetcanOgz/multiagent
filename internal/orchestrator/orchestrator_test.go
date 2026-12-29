@@ -188,7 +188,7 @@ func TestTimeout(t *testing.T) {
 	h := newHarness(t, []laneSpec{{"claude", "a", 1, []string{"FAKE_MODE=hang"}}}, nil,
 		Options{TaskTimeout: 200 * time.Millisecond, MaxAttempts: 1}, nil)
 	ji := execute(t, h, "takılan iş")
-	if ji.State != Failed || !strings.Contains(ji.Subtasks[0].Err, "zaman aşımı") {
+	if ji.State != Failed || !strings.Contains(ji.Subtasks[0].Err, "timed out") {
 		t.Fatalf("job = %+v", ji)
 	}
 }
@@ -232,7 +232,7 @@ func TestBudgetStopsNewWork(t *testing.T) {
 		t.Fatalf("job %s", ji.State)
 	}
 	for _, s := range ji.Subtasks {
-		if s.State == Failed && !strings.Contains(s.Err, "bütçe") {
+		if s.State == Failed && !strings.Contains(s.Err, "budget") {
 			t.Errorf("%s hatası bütçe değil: %s", s.ID, s.Err)
 		}
 	}
@@ -318,10 +318,10 @@ func TestVerifyKeepsFailingMarksSubtaskFailed(t *testing.T) {
 		t.Fatalf("job %s", ji.State)
 	}
 	st := ji.Subtasks[0]
-	if st.State != Failed || st.Attempts != 2 || !strings.Contains(st.Err, "doğrulama") || !strings.Contains(st.Err, "nope") {
+	if st.State != Failed || st.Attempts != 2 || !strings.Contains(st.Err, "verification") || !strings.Contains(st.Err, "nope") {
 		t.Errorf("st = %+v", st)
 	}
-	if !strings.Contains(ji.Report, "doğrulama başarısız") || !strings.Contains(ji.Report, "(fix: nope)") {
+	if !strings.Contains(ji.Report, "verification failed") || !strings.Contains(ji.Report, "(fix: nope)") {
 		t.Errorf("rapor hata ve agent'ın son çıktısını içermeli: %q", ji.Report)
 	}
 	if w := h.o.pool.Workers()[0]; w.Status != pool.StatusIdle {
@@ -352,7 +352,7 @@ func TestStartFailureDoesNotRetry(t *testing.T) {
 
 	ji := execute(t, h, "bir iş")
 	st := ji.Subtasks[0]
-	if ji.State != Failed || st.Attempts != 1 || !strings.Contains(st.Err, "başlatılamadı") {
+	if ji.State != Failed || st.Attempts != 1 || !strings.Contains(st.Err, "could not be started") {
 		t.Fatalf("st = %+v", st)
 	}
 }
@@ -380,7 +380,7 @@ func TestVerboseLogsToolCalls(t *testing.T) {
 		h := newHarness(t, []laneSpec{{"claude", "a", 1, nil}}, nil, Options{Verbose: verbose}, nil)
 		execute(t, h, "bir iş")
 		for _, e := range h.o.Log.Tail(0) {
-			if strings.Contains(e.Text, "araç: Read") {
+			if strings.Contains(e.Text, "tool: Read") {
 				return true
 			}
 		}
@@ -465,6 +465,10 @@ func TestPlanPrefixAndEnumerationOverrideWordCount(t *testing.T) {
 	if ji := execute(t, h, "tek: bu görev altı kelimeden uzun ama bölünmesin istiyorum"); len(ji.Subtasks) != 1 ||
 		strings.Contains(ji.Task, "tek:") || !strings.HasPrefix(ji.Subtasks[0].Output, "done: bu görev") {
 		t.Errorf("tek: öneki = %+v", ji)
+	}
+	if ji := execute(t, h, "single: bu görev altı kelimeden uzun ama bölünmesin istiyorum"); len(ji.Subtasks) != 1 ||
+		strings.Contains(ji.Task, "single:") || !strings.HasPrefix(ji.Subtasks[0].Output, "done: bu görev") {
+		t.Errorf("single: öneki = %+v", ji)
 	}
 	if ji := execute(t, h, "plan: kısa iş"); len(ji.Subtasks) != 3 || ji.Task != "kısa iş" {
 		t.Errorf("plan: öneki = %d alt görev, task %q", len(ji.Subtasks), ji.Task)

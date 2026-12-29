@@ -1,46 +1,47 @@
-# multiagent konfigürasyonu
-# Tüm alanlar opsiyonel; yazılmayanlar varsayılan değeri alır.
+# multiagent configuration
+# All fields are optional; anything you leave out uses its default.
 
-# Agent'ların çalışacağı dizin (repo kökü).
+# Directory the agents work in (repo root).
 workdir: .
 
-# Fallback sırası: tercih edilen provider meşgul ya da limitteyse bu sırayla denenir.
+# Fallback order: if the preferred provider is busy or rate limited, the others are tried in this order.
 priority: [claude, codex, antigravity]
 
-# true: bir worker sonraki görevde önceki oturumunu devam ettirir (bağlam birikir).
-# false: her alt görev temiz oturumla başlar, bağlam açıkça prompt'la verilir.
+# true: a worker continues its previous session on the next task (context builds up).
+# false: each subtask starts with a clean session and gets its context explicitly in the prompt.
 keep_session: false
 
-# Birden fazla alt görev varsa sonda planlayıcı birleşik rapor yazsın mı.
+# When there is more than one subtask, should the planner write a combined report at the end?
 synthesize: true
 
-# Her alt görev bittikten sonra harness'ın workdir'de çalıştırdığı doğrulama komutu (sh -c).
-# Başarısız olursa çıktısı aynı agent'a (aynı oturuma) geri gönderilir ve max_attempts'e kadar tekrar denenir.
+# Verification command the harness runs in workdir after each subtask (sh -c).
+# If it fails, the output goes back to the same agent (same session) and is retried up to max_attempts.
 # verify: go test ./...
 
-# Agent'ların onaysız çalıştırabileceği kabuk komutu önekleri (kelime bazında önek: "go", "git status").
-# Claude'a --allowedTools/--disallowedTools olarak verilir, Antigravity'nin settings.json dosyasına eklenir
-# ve agent'a prompt'ta bildirilir. Codex sandbox ile sınırlandığı için bu listeden etkilenmez.
-# Tanımlıysa claude extra_args içinde --allowedTools kullanılamaz.
+# Shell command prefixes the agents may run without approval (matched word by word: "go", "git status").
+# Passed to Claude as --allowedTools/--disallowedTools, added to Antigravity's settings.json
+# and mentioned to the agent in the prompt. Codex is limited by its sandbox, so this list does not affect it.
+# When this is set, --allowedTools cannot be used in claude's extra_args.
 # commands:
 #   allow: [ls, cat, grep, go, gofmt, git status, git diff]
 #   deny: [sudo]
 
-# Görevi alt görevlere bölen "Michael". provider: none ile kapatılırsa görev bölünmez.
+# The "Michael" that splits a task into subtasks. With provider: none, tasks are not split.
 planner:
   provider: claude
   account: personal
   model: opus
-  min_words: 12          # görev bundan az kelimeyse planlayıcı atlanır, tek parça çalışır. 0 = hep planla
+  min_words: 12          # tasks with fewer words skip the planner and run as a single piece. 0 = always plan
 
 providers:
   claude:
-    agents: 2            # hesap başına worker sayısı
-    model: sonnet        # boş bırakılırsa CLI varsayılanı
+    agents: 2            # workers per account
+    model: sonnet        # leave empty for the CLI default
     notes: deep reasoning, architecture, careful refactors, code review
     extra_args: [--permission-mode, acceptEdits]
-    # Birden fazla hesap: her biri ayrı dizinde ayrı giriş yapar.
-    # İlk kurulum: CLAUDE_CONFIG_DIR=~/.claude-personal claude   (girişi yap, çık)
+    # Multiple accounts: each one signs in separately from its own directory.
+    # Check the provider's terms before using more than one account.
+    # First-time setup: CLAUDE_CONFIG_DIR=~/.claude-personal claude   (sign in, then quit)
     accounts:
       - name: personal
         home: ~/.claude-personal
@@ -51,31 +52,31 @@ providers:
     agents: 2
     notes: fast implementation, writing tests, shell-heavy tasks
     extra_args: [--sandbox, workspace-write]
-    # Sandbox workdir dışına yazamaz; Go/NuGet/pip cache dizinleri gerekiyorsa mutlak yollarla ekle:
-    # extra_args: [--sandbox, workspace-write, -c, 'sandbox_workspace_write.writable_roots=["/Users/sen/Library/Caches/go-build"]']
-    # İlk kurulum: CODEX_HOME=~/.codex codex login
+    # The sandbox cannot write outside workdir; if you need the Go/NuGet/pip cache directories, add them as absolute paths:
+    # extra_args: [--sandbox, workspace-write, -c, 'sandbox_workspace_write.writable_roots=["/Users/you/Library/Caches/go-build"]']
+    # First-time setup: CODEX_HOME=~/.codex codex login
     accounts:
       - name: default
         home: ~/.codex
 
   # Google Antigravity CLI (binary: agy).
-  # Headless modda izinsiz kabuk komutları reddedilir; izinler yukarıdaki commands listesinden gelir.
+  # In headless mode, shell commands without permission are rejected; permissions come from the commands list above.
   antigravity:
     agents: 1
     notes: large context reading, documentation, summarizing
     extra_args: [--mode, accept-edits]
 
 limits:
-  task_timeout: 30m       # tek deneme için üst süre
-  max_attempts: 3         # normal hatada tekrar sayısı (limit hataları sayılmaz)
+  task_timeout: 30m       # time limit for a single attempt
+  max_attempts: 3         # retries on ordinary errors (rate limit errors do not count)
   max_subtasks: 8
-  cooldown: 1m            # limit sıfırlanma zamanı bilinmiyorsa ilk bekleme
-  max_cooldown: 30m       # üstel artışın tavanı
-  failure_threshold: 3    # arka arkaya bu kadar hata olursa hesap dinlenmeye alınır
-  soft_utilization: 0.9   # kullanım bu oranı geçince hesap sona bırakılır
+  cooldown: 1m            # first wait when the limit's reset time is unknown
+  max_cooldown: 30m       # ceiling for the exponential backoff
+  failure_threshold: 3    # an account is put on cooldown after this many errors in a row
+  soft_utilization: 0.9   # above this usage ratio, an account is used last
 
-# Kaçak harcama sigortası. 0 = sınırsız.
-# Abonelikli Claude da API eşdeğeri maliyeti raporlar; Codex/Antigravity için token limiti kullan.
+# Safety net against runaway spending. 0 = unlimited.
+# Claude reports an API-equivalent cost even on a subscription; for Codex/Antigravity use the token limit.
 budget:
   max_cost_usd: 0
   max_tokens: 0

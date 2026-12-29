@@ -91,13 +91,13 @@ type planMode int
 const (
 	planAuto   planMode = iota // kelime sayısı ve görevin biçimine göre karar ver
 	planForce                  // "plan:" öneki
-	planSingle                 // "tek:" öneki
+	planSingle                 // "single:" öneki (eski adı "tek:")
 )
 
-// splitPlanPrefix görevin başındaki "plan:" / "tek:" önekini ayırır.
+// splitPlanPrefix görevin başındaki "plan:" / "single:" / "tek:" önekini ayırır.
 func splitPlanPrefix(task string) (string, planMode) {
 	t := strings.TrimSpace(task)
-	for prefix, mode := range map[string]planMode{"plan:": planForce, "tek:": planSingle} {
+	for prefix, mode := range map[string]planMode{"plan:": planForce, "single:": planSingle, "tek:": planSingle} {
 		if len(t) >= len(prefix) && strings.EqualFold(t[:len(prefix)], prefix) {
 			return strings.TrimSpace(t[len(prefix):]), mode
 		}
@@ -211,7 +211,7 @@ func (o *Orchestrator) Cancel(id string) bool {
 }
 
 func (o *Orchestrator) run(ctx context.Context, j *Job) {
-	o.Log.Printf("%s başladı: %s", j.ID, firstWords(j.Task, 12))
+	o.Log.Printf("%s started: %s", j.ID, firstWords(j.Task, 12))
 
 	subtasks, err := o.plan(ctx, j)
 	if err != nil {
@@ -222,12 +222,12 @@ func (o *Orchestrator) run(ctx context.Context, j *Job) {
 	j.Subtasks = subtasks
 	j.State = Running
 	j.mu.Unlock()
-	o.Log.Printf("%s: %d alt görev", j.ID, len(subtasks))
+	o.Log.Printf("%s: subtasks: %d", j.ID, len(subtasks))
 
 	o.schedule(ctx, j)
 
 	if ctx.Err() != nil {
-		o.finish(j, Cancelled, "", "iptal edildi")
+		o.finish(j, Cancelled, "", "cancelled")
 		return
 	}
 
@@ -246,7 +246,7 @@ func (o *Orchestrator) run(ctx context.Context, j *Job) {
 
 	state, errMsg := Done, ""
 	if len(failed) > 0 {
-		state, errMsg = Failed, "başarısız alt görevler: "+strings.Join(failed, ", ")
+		state, errMsg = Failed, "failed subtasks: "+strings.Join(failed, ", ")
 	}
 
 	var report string
@@ -282,10 +282,10 @@ func (o *Orchestrator) plan(ctx context.Context, j *Job) ([]*Subtask, error) {
 	}
 	switch {
 	case j.planMode == planSingle:
-		o.Log.Printf("%s: \"tek:\" öneki, planlayıcı atlandı", j.ID)
+		o.Log.Printf("%s: \"single:\" prefix, planner skipped", j.ID)
 		return single, nil
 	case j.planMode == planAuto && len(strings.Fields(j.Task)) < o.opt.PlanMinWords && !looksMultiPart(j.Task):
-		o.Log.Printf("%s: kısa görev, planlayıcı atlandı (zorlamak için \"plan:\" ile başlat)", j.ID)
+		o.Log.Printf("%s: short task, planner skipped (start with \"plan:\" to force it)", j.ID)
 		return single, nil
 	}
 	if err := o.budget.Check(); err != nil {
@@ -309,12 +309,12 @@ func (o *Orchestrator) plan(ctx context.Context, j *Job) ([]*Subtask, error) {
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
 		}
-		o.Log.Printf("%s: planlayıcı hatası, görev tek parça çalışacak: %v", j.ID, err)
+		o.Log.Printf("%s: planner error, running the task as a single piece: %v", j.ID, err)
 		return single, nil
 	}
 	sts, perr := parsePlan(res.Text, known, o.opt.MaxSubtasks)
 	if perr != nil {
-		o.Log.Printf("%s: plan geçersiz (%v), görev tek parça çalışacak", j.ID, perr)
+		o.Log.Printf("%s: invalid plan (%v), running the task as a single piece", j.ID, perr)
 		return single, nil
 	}
 	return sts, nil
@@ -368,7 +368,7 @@ func (o *Orchestrator) schedule(ctx context.Context, j *Job) {
 				switch state[d] {
 				case Done:
 				case Failed, Skipped, Cancelled:
-					st.State, st.Err = Skipped, "bağımlılık başarısız: "+d
+					st.State, st.Err = Skipped, "dependency failed: "+d
 					state[st.ID] = Skipped
 					ready = false
 				default:
@@ -379,7 +379,7 @@ func (o *Orchestrator) schedule(ctx context.Context, j *Job) {
 				}
 			}
 			if st.State == Skipped {
-				o.Log.Printf("%s/%s atlandı: %s", j.ID, st.ID, st.Err)
+				o.Log.Printf("%s/%s skipped: %s", j.ID, st.ID, st.Err)
 				j.notify()
 				continue
 			}
@@ -551,7 +551,7 @@ func (o *Orchestrator) runSubtask(ctx context.Context, j *Job, st *Subtask) {
 			st.Started = time.Now()
 		}
 		j.mu.Unlock()
-		o.Log.Printf("%s → %s (deneme %d)", label, w.ID, attempt)
+		o.Log.Printf("%s → %s (attempt %d)", label, w.ID, attempt)
 
 		runCtx, cancel := context.WithTimeout(ctx, o.opt.TaskTimeout)
 		res, err := w.Run(runCtx, runPrompt, pool.RunOptions{
@@ -565,7 +565,7 @@ func (o *Orchestrator) runSubtask(ctx context.Context, j *Job, st *Subtask) {
 					o.breaker.ObserveRateLimit(key, ev.RateLimit)
 				case cli.EventTool:
 					if o.opt.Verbose {
-						o.Log.Printf("%s %s araç: %s", label, w.ID, ev.Text)
+						o.Log.Printf("%s %s tool: %s", label, w.ID, ev.Text)
 					}
 				}
 			},
@@ -591,8 +591,8 @@ func (o *Orchestrator) runSubtask(ctx context.Context, j *Job, st *Subtask) {
 			o.breaker.Observe(key, cli.Result{RateLimit: res.RateLimit}, nil)
 			followup = fmt.Sprintf(deniedPrompt, res.Denied)
 			retryNote = fmt.Sprintf(deniedRetrySuffix, res.Denied)
-			lastErr = "izin verilmeyen komut: " + res.Denied
-			o.Log.Printf("%s izin verilmeyen komut (%s): %s", label, w.ID, res.Denied)
+			lastErr = "command not permitted: " + res.Denied
+			o.Log.Printf("%s command not permitted (%s): %s", label, w.ID, res.Denied)
 			if res.SessionID != "" {
 				held, resume = w, res.SessionID
 			} else {
@@ -606,15 +606,15 @@ func (o *Orchestrator) runSubtask(ctx context.Context, j *Job, st *Subtask) {
 		if err == nil && !res.IsError {
 			busy := othersInAgent(j, st)
 			if o.opt.Verify != "" {
-				w.SetActivity("verify", "doğrulama: "+o.opt.Verify)
+				w.SetActivity("verify", "verify: "+o.opt.Verify)
 			}
 			out, verr := o.verify(ctx)
 			// Kırmızı sonuç başka bir agent'ın yarım işinden olabilir: onlar bitince bir kez daha bak.
 			if verr != nil && ctx.Err() == nil && (busy || othersInAgent(j, st)) {
-				o.Log.Printf("%s doğrulama başarısız, çalışan diğer agent'lar bekleniyor", label)
-				w.SetActivity("wait", "diğer agent'lar bekleniyor")
+				o.Log.Printf("%s verification failed, waiting for the other running agents", label)
+				w.SetActivity("wait", "waiting for other agents")
 				waitOthers(ctx, j, st)
-				w.SetActivity("verify", "doğrulama: "+o.opt.Verify)
+				w.SetActivity("verify", "verify: "+o.opt.Verify)
 				out, verr = o.verify(ctx)
 			}
 			if ctx.Err() != nil {
@@ -627,7 +627,7 @@ func (o *Orchestrator) runSubtask(ctx context.Context, j *Job, st *Subtask) {
 				j.mu.Lock()
 				st.State, st.Output, st.Err, st.Ended = Done, res.Text, "", time.Now()
 				j.mu.Unlock()
-				o.Log.Printf("%s tamam (%s, %d token, %s)", label, w.ID, res.Usage.Total(), res.Duration.Round(time.Second))
+				o.Log.Printf("%s done (%s, %d tokens, %s)", label, w.ID, res.Usage.Total(), res.Duration.Round(time.Second))
 				return
 			}
 			if out == "" {
@@ -638,8 +638,8 @@ func (o *Orchestrator) runSubtask(ctx context.Context, j *Job, st *Subtask) {
 			j.mu.Lock()
 			st.Output = res.Text
 			j.mu.Unlock()
-			lastErr = fmt.Sprintf("doğrulama başarısız (%s): %s", o.opt.Verify, out)
-			o.Log.Printf("%s doğrulama başarısız (%s): %s", label, w.ID, firstWords(out, 20))
+			lastErr = fmt.Sprintf("verification failed (%s): %s", o.opt.Verify, out)
+			o.Log.Printf("%s verification failed (%s): %s", label, w.ID, firstWords(out, 20))
 			if res.SessionID != "" {
 				held, resume = w, res.SessionID
 			} else {
@@ -655,15 +655,15 @@ func (o *Orchestrator) runSubtask(ctx context.Context, j *Job, st *Subtask) {
 			rateLimited[key] = true
 			lastErr = "rate limit: " + key
 		case timedOut:
-			lastErr = fmt.Sprintf("zaman aşımı (%s)", o.opt.TaskTimeout)
+			lastErr = fmt.Sprintf("timed out (%s)", o.opt.TaskTimeout)
 		case res.ErrMsg != "":
 			lastErr = res.ErrMsg
 		case err != nil:
 			lastErr = err.Error()
 		default:
-			lastErr = "bilinmeyen hata"
+			lastErr = "unknown error"
 		}
-		o.Log.Printf("%s %s üzerinde başarısız: %s", label, w.ID, firstWords(lastErr, 20))
+		o.Log.Printf("%s failed on %s: %s", label, w.ID, firstWords(lastErr, 20))
 		// Başlatılamayan CLI'ı tekrar denemek anlamsız: deneme harcamadan başka lane'e geç, kalmadıysa bitir.
 		if errors.Is(err, cli.ErrNotStarted) {
 			broken[key] = true
@@ -722,7 +722,7 @@ func waitOthers(ctx context.Context, j *Job, st *Subtask) {
 
 func setCancelled(j *Job, st *Subtask) {
 	j.mu.Lock()
-	st.State, st.Err, st.Ended = Cancelled, "iptal edildi", time.Now()
+	st.State, st.Err, st.Ended = Cancelled, "cancelled", time.Now()
 	j.mu.Unlock()
 }
 
@@ -730,7 +730,7 @@ func (o *Orchestrator) setFailed(j *Job, st *Subtask, msg string) {
 	j.mu.Lock()
 	st.State, st.Err, st.Ended = Failed, msg, time.Now()
 	j.mu.Unlock()
-	o.Log.Printf("%s/%s başarısız: %s", j.ID, st.ID, firstWords(msg, 20))
+	o.Log.Printf("%s/%s failed: %s", j.ID, st.ID, firstWords(msg, 20))
 }
 
 // acquire alt görev için worker bulur. Sıra: tercih edilen provider, sonra öncelik listesi.
@@ -771,7 +771,7 @@ func (o *Orchestrator) acquire(ctx context.Context, preferred string, avoid, bro
 		return w, nil
 	}
 	if until := o.earliestReopen(); !until.IsZero() {
-		o.Log.Printf("tüm uygun lane'ler meşgul veya cooldown'da, en erken %s", until.Format("15:04:05"))
+		o.Log.Printf("all eligible lanes are busy or in cooldown, earliest at %s", until.Format("15:04:05"))
 	}
 	return o.pool.Acquire(ctx, order, usable, 2*time.Second)
 }
@@ -798,9 +798,9 @@ func (o *Orchestrator) synthesize(ctx context.Context, j *Job) string {
 	task := j.Task
 	j.mu.Unlock()
 
-	res, err := o.runPlanner(ctx, j.ID+"/rapor", fmt.Sprintf(synthPrompt, task, b.String()))
+	res, err := o.runPlanner(ctx, j.ID+"/report", fmt.Sprintf(synthPrompt, task, b.String()))
 	if err != nil || res.Text == "" {
-		o.Log.Printf("%s: rapor üretilemedi, sonuçlar birleştiriliyor: %v", j.ID, err)
+		o.Log.Printf("%s: could not write the report, joining the results: %v", j.ID, err)
 		return o.concatResults(j)
 	}
 	return res.Text

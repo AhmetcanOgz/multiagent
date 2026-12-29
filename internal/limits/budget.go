@@ -24,15 +24,15 @@ func (b *Budget) Add(costUSD float64, tokens int) {
 	b.mu.Unlock()
 }
 
-// Check bütçe aşıldıysa açıklayıcı hata döndürür.
+// Check budget exceededysa açıklayıcı hata döndürür.
 func (b *Budget) Check() error {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	if b.MaxCostUSD > 0 && b.cost >= b.MaxCostUSD {
-		return fmt.Errorf("bütçe aşıldı: $%.2f / $%.2f", b.cost, b.MaxCostUSD)
+		return fmt.Errorf("budget exceeded: $%.2f / $%.2f", b.cost, b.MaxCostUSD)
 	}
 	if b.MaxTokens > 0 && b.tokens >= b.MaxTokens {
-		return fmt.Errorf("token bütçesi aşıldı: %d / %d", b.tokens, b.MaxTokens)
+		return fmt.Errorf("token budget exceeded: %d / %d", b.tokens, b.MaxTokens)
 	}
 	return nil
 }

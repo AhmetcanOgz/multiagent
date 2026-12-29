@@ -73,7 +73,7 @@ type model struct {
 
 func newModel(ctx context.Context, o *orchestrator.Orchestrator, title string) model {
 	in := textinput.New()
-	in.Placeholder = "Görev yaz, Enter ile gönder"
+	in.Placeholder = "Type a task, press Enter to submit"
 	in.Prompt = "› "
 	in.CharLimit = 4000
 	in.Focus()
@@ -167,8 +167,8 @@ func (m model) layout() model {
 	}
 	top := []string{m.header(), "", sHeader.Render("AGENTS")}
 	top = append(top, m.agents()...)
-	top = append(top, "", sHeader.Render("HESAPLAR")+"  "+m.lanes())
-	top = append(top, "", sHeader.Render("GÖREVLER")+sDim.Render("  ctrl+n/p seç · ctrl+x iptal"))
+	top = append(top, "", sHeader.Render("ACCOUNTS")+"  "+m.lanes())
+	top = append(top, "", sHeader.Render("TASKS")+sDim.Render("  ctrl+n/p select · ctrl+x cancel"))
 	top = append(top, m.jobs()...)
 	m.top = m.clip(strings.Join(top, "\n"))
 
@@ -184,9 +184,9 @@ func (m model) layout() model {
 
 func (m model) View() string {
 	if m.w == 0 {
-		return "yükleniyor…"
+		return "loading…"
 	}
-	tabs := m.tab("Log", paneLog) + "  " + m.tab("Rapor", paneReport) + sDim.Render("   tab değiştir · ↑↓ pgup/pgdn kaydır · ctrl+c çık")
+	tabs := m.tab("Log", paneLog) + "  " + m.tab("Report", paneReport) + sDim.Render("   tab switch · ↑↓ pgup/pgdn scroll · ctrl+c quit")
 	return lipgloss.JoinVertical(lipgloss.Left, m.top, m.clip(tabs), m.vp.View(), sBorder.Width(m.w).Render(m.input.View()))
 }
 
@@ -213,7 +213,7 @@ func (m model) header() string {
 		}
 	}
 	return sTitle.Render("multiagent") + " " + sDim.Render(m.title) + "   " +
-		fmt.Sprintf("%d/%d çalışıyor · %s · %s token", busy, len(m.snap.Workers), budget, tok)
+		fmt.Sprintf("%d/%d busy · %s · %s tokens", busy, len(m.snap.Workers), budget, tok)
 }
 
 func (m model) agents() []string {
@@ -223,9 +223,9 @@ func (m model) agents() []string {
 	}
 	var lines []string
 	for i, w := range ws {
-		dot, status := sDim.Render("○"), sDim.Render("boşta ")
+		dot, status := sDim.Render("○"), sDim.Render("idle")
 		if w.Status == pool.StatusBusy || (i == 0 && m.snap.Planner != nil && w.Task != "") {
-			dot, status = sBusy.Render("●"), sBusy.Render("çalış.")
+			dot, status = sBusy.Render("●"), sBusy.Render("busy")
 		}
 		name := w.ID
 		if i == 0 && m.snap.Planner != nil {
@@ -233,7 +233,7 @@ func (m model) agents() []string {
 		}
 		model := w.Model
 		if model == "" {
-			model = "varsayılan"
+			model = "default"
 		}
 		detail := ""
 		if w.Task != "" {
@@ -244,9 +244,9 @@ func (m model) agents() []string {
 		} else if w.Activity != "" {
 			detail = sDim.Render(w.Activity)
 		} else if w.LastErr != "" {
-			detail = sBad.Render("son hata: " + oneLine(w.LastErr))
+			detail = sBad.Render("last error: " + oneLine(w.LastErr))
 		}
-		stats := sDim.Render(fmt.Sprintf("%3d iş %7s tok $%.2f", w.Stats.Tasks, humanTokens(w.Stats.Usage.Total()), w.Stats.CostUSD))
+		stats := sDim.Render(fmt.Sprintf("%3d jobs %7s tok $%.2f", w.Stats.Tasks, humanTokens(w.Stats.Usage.Total()), w.Stats.CostUSD))
 		lines = append(lines, fmt.Sprintf(" %s %-28s %-12s %s %s  %s", dot, ansi.Truncate(name, 28, "…"), ansi.Truncate(model, 12, "…"), status, stats, detail))
 	}
 	return lines
@@ -258,14 +258,14 @@ func (m model) lanes() string {
 		var s string
 		switch l.State {
 		case limits.Open:
-			s = sBad.Render(fmt.Sprintf("%s bekliyor→%s (%s)", l.Key, l.OpenUntil.Format("15:04"), l.Reason))
+			s = sBad.Render(fmt.Sprintf("%s waiting→%s (%s)", l.Key, l.OpenUntil.Format("15:04"), l.Reason))
 		case limits.HalfOpen:
-			s = sBusy.Render(l.Key + " deneniyor")
+			s = sBusy.Render(l.Key + " probing")
 		default:
 			s = sOK.Render(l.Key + " ok")
 		}
 		if l.Utilization > 0 {
-			s += sDim.Render(fmt.Sprintf(" %%%d", int(l.Utilization*100)))
+			s += sDim.Render(fmt.Sprintf(" %d%%", int(l.Utilization*100)))
 		}
 		parts = append(parts, s)
 	}
@@ -274,7 +274,7 @@ func (m model) lanes() string {
 
 func (m model) jobs() []string {
 	if len(m.snap.Jobs) == 0 {
-		return []string{sDim.Render(" henüz görev yok")}
+		return []string{sDim.Render(" no tasks yet")}
 	}
 	// Son 4 job'ı ve seçili olanın alt görevlerini göster.
 	start := max(0, len(m.snap.Jobs)-4)
@@ -316,7 +316,7 @@ func (m model) bottomContent() string {
 		j := m.job()
 		switch {
 		case j == nil:
-			return sDim.Render("Seçili görev yok.")
+			return sDim.Render("No task selected.")
 		case j.Report != "":
 			out := j.Report
 			if j.Err != "" {
@@ -326,7 +326,7 @@ func (m model) bottomContent() string {
 		case j.Err != "":
 			return sBad.Render(j.Err)
 		default:
-			return sDim.Render("Rapor görev bitince burada görünecek.")
+			return sDim.Render("The report will appear here when the task finishes.")
 		}
 	}
 	var b strings.Builder

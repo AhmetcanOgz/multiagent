@@ -129,8 +129,8 @@ func TestSetActivityShowsUntilRelease(t *testing.T) {
 	p := New()
 	p.Add(lane("claude", "a"), 1)
 	w := p.TryAcquire(nil, nil)
-	w.SetActivity("verify", "doğrulama: go test ./...")
-	if i := w.Info(); i.ActivityKind != "verify" || i.Activity != "doğrulama: go test ./..." {
+	w.SetActivity("verify", "verify: go test ./...")
+	if i := w.Info(); i.ActivityKind != "verify" || i.Activity != "verify: go test ./..." {
 		t.Errorf("info = %+v", i)
 	}
 	p.Release(w)

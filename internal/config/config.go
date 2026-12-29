@@ -137,10 +137,10 @@ func (c *Config) normalize() error {
 	}
 	for name, p := range c.Providers {
 		if _, ok := cli.ForProvider(name); !ok {
-			return fmt.Errorf("bilinmeyen provider %q (desteklenenler: claude, codex, antigravity)", name)
+			return fmt.Errorf("unknown provider %q (supported: claude, codex, antigravity)", name)
 		}
 		if p.Agents < 0 {
-			return fmt.Errorf("%s: agents negatif olamaz", name)
+			return fmt.Errorf("%s: agents cannot be negative", name)
 		}
 		if p.Agents == 0 {
 			p.Agents = 1
@@ -154,11 +154,11 @@ func (c *Config) normalize() error {
 				a.Name = fmt.Sprintf("acc%d", i+1)
 			}
 			if seen[a.Name] {
-				return fmt.Errorf("%s: tekrarlanan hesap adı %q", name, a.Name)
+				return fmt.Errorf("%s: duplicate account name %q", name, a.Name)
 			}
 			seen[a.Name] = true
 			if a.Home != "" && homeEnv[name] == "" {
-				return fmt.Errorf("%s: home kısayolu desteklenmiyor, hesap dizinini env ile ver", name)
+				return fmt.Errorf("%s: the home shortcut is not supported, set the account directory with env", name)
 			}
 			if a.Home != "" {
 				if a.Env == nil {
@@ -173,20 +173,20 @@ func (c *Config) normalize() error {
 
 	for _, cmd := range append(append([]string(nil), c.Commands.Allow...), c.Commands.Deny...) {
 		if strings.TrimSpace(cmd) == "" {
-			return fmt.Errorf("commands: boş komut olamaz")
+			return fmt.Errorf("commands: a command cannot be empty")
 		}
 	}
 	if len(c.Commands.Allow)+len(c.Commands.Deny) > 0 {
 		for _, a := range c.Providers["claude"].ExtraArgs {
 			if a == "--allowedTools" || a == "--disallowedTools" || a == "--allowed-tools" || a == "--disallowed-tools" {
-				return fmt.Errorf("claude: commands tanımlıyken extra_args içinde %s kullanılamaz", a)
+				return fmt.Errorf("claude: %s cannot be used in extra_args when commands is set", a)
 			}
 		}
 	}
 
 	enabled := c.EnabledProviders()
 	if len(enabled) == 0 {
-		return fmt.Errorf("en az bir provider etkin olmalı")
+		return fmt.Errorf("at least one provider must be enabled")
 	}
 	if len(c.Priority) == 0 {
 		for _, p := range []string{"claude", "codex", "antigravity"} {
@@ -197,7 +197,7 @@ func (c *Config) normalize() error {
 	}
 	for _, p := range c.Priority {
 		if !contains(enabled, p) {
-			return fmt.Errorf("priority: %q etkin bir provider değil", p)
+			return fmt.Errorf("priority: %q is not an enabled provider", p)
 		}
 	}
 
@@ -207,7 +207,7 @@ func (c *Config) normalize() error {
 	if c.Planner.Provider != "none" {
 		pp, ok := c.Providers[c.Planner.Provider]
 		if !ok || !pp.IsEnabled() {
-			return fmt.Errorf("planner.provider: %q etkin bir provider değil", c.Planner.Provider)
+			return fmt.Errorf("planner.provider: %q is not an enabled provider", c.Planner.Provider)
 		}
 		if c.Planner.Account == "" {
 			c.Planner.Account = pp.Accounts[0].Name
@@ -217,7 +217,7 @@ func (c *Config) normalize() error {
 			found = found || a.Name == c.Planner.Account
 		}
 		if !found {
-			return fmt.Errorf("planner.account: %s altında %q hesabı yok", c.Planner.Provider, c.Planner.Account)
+			return fmt.Errorf("planner.account: %s has no account %q", c.Planner.Provider, c.Planner.Account)
 		}
 	}
 
@@ -226,7 +226,7 @@ func (c *Config) normalize() error {
 		c.Planner.MinWords = &n
 	}
 	if *c.Planner.MinWords < 0 {
-		return fmt.Errorf("planner.min_words negatif olamaz")
+		return fmt.Errorf("planner.min_words cannot be negative")
 	}
 
 	if c.WorkDir == "" {
@@ -265,13 +265,13 @@ func (c *Config) normalize() error {
 		l.SoftUtilization = 0.9
 	}
 	if l.TaskTimeout < 0 || l.MaxAttempts < 0 || l.MaxSubtasks < 0 || l.Cooldown < 0 || l.MaxCooldown < 0 || l.FailureThreshold < 0 {
-		return fmt.Errorf("limits: negatif değer olamaz")
+		return fmt.Errorf("limits: values cannot be negative")
 	}
 	if l.SoftUtilization < 0 || l.SoftUtilization > 1 {
-		return fmt.Errorf("limits.soft_utilization 0 ile 1 arasında olmalı")
+		return fmt.Errorf("limits.soft_utilization must be between 0 and 1")
 	}
 	if c.Budget.MaxCostUSD < 0 || c.Budget.MaxTokens < 0 {
-		return fmt.Errorf("budget: negatif değer olamaz")
+		return fmt.Errorf("budget: values cannot be negative")
 	}
 	return nil
 }

@@ -104,7 +104,7 @@ type RunOptions struct {
 func (w *Worker) Run(ctx context.Context, prompt string, opt RunOptions) (cli.Result, error) {
 	w.mu.Lock()
 	w.task = opt.TaskLabel
-	w.activity, w.actKind = "başlıyor", "start"
+	w.activity, w.actKind = "starting", "start"
 	sid := opt.SessionID
 	if sid == "" && opt.KeepSession {
 		sid = w.sessionID
@@ -156,7 +156,7 @@ func (w *Worker) noteActivity(ev cli.Event) {
 	case cli.EventText:
 		a, kind = firstLine(ev.Text, 100), "text"
 	case cli.EventTool:
-		a, kind = "araç: "+ev.Text, "tool"
+		a, kind = "tool: "+ev.Text, "tool"
 	default:
 		return
 	}

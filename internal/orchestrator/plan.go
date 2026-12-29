@@ -57,17 +57,17 @@ type planJSON struct {
 func parsePlan(output string, known map[string]bool, max int) ([]*Subtask, error) {
 	start, end := strings.Index(output, "{"), strings.LastIndex(output, "}")
 	if start < 0 || end <= start {
-		return nil, fmt.Errorf("çıktıda JSON yok")
+		return nil, fmt.Errorf("no JSON in the output")
 	}
 	var p planJSON
 	if err := json.Unmarshal([]byte(output[start:end+1]), &p); err != nil {
 		return nil, fmt.Errorf("JSON parse: %w", err)
 	}
 	if len(p.Subtasks) == 0 {
-		return nil, fmt.Errorf("alt görev listesi boş")
+		return nil, fmt.Errorf("the subtask list is empty")
 	}
 	if len(p.Subtasks) > max {
-		return nil, fmt.Errorf("%d alt görev, sınır %d", len(p.Subtasks), max)
+		return nil, fmt.Errorf("%d subtasks, limit is %d", len(p.Subtasks), max)
 	}
 
 	byID := map[string]*Subtask{}
@@ -78,10 +78,10 @@ func parsePlan(output string, known map[string]bool, max int) ([]*Subtask, error
 			id = fmt.Sprintf("st-%d", i+1)
 		}
 		if byID[id] != nil {
-			return nil, fmt.Errorf("tekrarlanan id %q", id)
+			return nil, fmt.Errorf("duplicate id %q", id)
 		}
 		if strings.TrimSpace(s.Prompt) == "" {
-			return nil, fmt.Errorf("%s: prompt boş", id)
+			return nil, fmt.Errorf("%s: empty prompt", id)
 		}
 		prov := s.Provider
 		if !known[prov] {
@@ -98,15 +98,15 @@ func parsePlan(output string, known map[string]bool, max int) ([]*Subtask, error
 	for _, st := range out {
 		for _, d := range st.DependsOn {
 			if d == st.ID {
-				return nil, fmt.Errorf("%s kendine bağımlı", st.ID)
+				return nil, fmt.Errorf("%s depends on itself", st.ID)
 			}
 			if byID[d] == nil {
-				return nil, fmt.Errorf("%s bilinmeyen %q alt görevine bağımlı", st.ID, d)
+				return nil, fmt.Errorf("%s depends on unknown subtask %q", st.ID, d)
 			}
 		}
 	}
 	if cyc := findCycle(out); cyc != "" {
-		return nil, fmt.Errorf("bağımlılık döngüsü: %s", cyc)
+		return nil, fmt.Errorf("dependency cycle: %s", cyc)
 	}
 	return out, nil
 }

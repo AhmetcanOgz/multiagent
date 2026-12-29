@@ -1,107 +1,107 @@
+**English** | [Türkçe](README.tr.md)
+
 # multiagent
 
-Terminal kodlama agent'larını tek bir orchestrator altında paralel çalıştıran Go aracı.
-Bir planlayıcı görevi alt görevlere böler, alt görevler Claude Code, Codex CLI ve Antigravity CLI
-üzerinde bağımlılık sırasına göre çalışır, sonunda tek bir rapor üretilir.
+A Go tool that runs terminal coding agents in parallel under a single orchestrator.
+A planner splits the task into subtasks, the subtasks run on Claude Code, Codex CLI and Antigravity CLI
+in dependency order, and a single report comes out at the end.
 
 ```
-görev → planlayıcı → alt görevler (DAG) → agent'lar (paralel) → doğrulama → rapor
+task → planner → subtasks (DAG) → agents (parallel) → verification → report
 ```
 
-## Özellikler
+## Features
 
-- **Planlama:** planlayıcı görevi `depends_on` içeren alt görevlere böler. Bağımsız olanlar paralel çalışır,
-  bağımlı olanlar öncekilerin çıktısını prompt'unda alır.
-- **Birden fazla hesap:** rate limitler hesap başına izlenir. Bir hesap limite takılınca iş, deneme hakkı
-  harcamadan başka hesaba ya da provider'a kayar.
-- **Circuit breaker ve bütçe:** limit ya da art arda hata gören hesap dinlenmeye alınır. Toplam maliyet ve
-  token için üst sınır konabilir.
-- **Doğrulama adımı:** her alt görevden sonra harness kendi komutunu (ör. `go test ./...`) çalıştırır.
-  Başarısız olursa çıktı aynı agent'a, aynı oturuma geri gönderilir.
-- **Komut izinleri tek yerden:** izinli kabuk komutları config'de bir kez tanımlanır, her CLI'ın kendi
-  izin mekanizmasına çevrilir.
-- **TUI ve headless mod:** canlı izleme için terminal arayüzü, script'ler için `run` komutu.
+- **Planning:** the planner splits the task into subtasks with `depends_on`. Independent ones run in parallel;
+  dependent ones get the output of the earlier ones in their prompt.
+- **Multiple accounts:** rate limits are tracked per account. When an account hits its limit, the work moves to
+  another account or provider without using up an attempt.
+- **Circuit breaker and budget:** an account that hits a limit or keeps failing is put on cooldown. You can cap
+  total cost and tokens.
+- **Verification step:** after each subtask the harness runs your command (e.g. `go test ./...`). If it fails,
+  the output goes back to the same agent in the same session.
+- **Command permissions in one place:** allowed shell commands are defined once in the config and translated to
+  each CLI's own permission mechanism.
+- **TUI and headless mode:** a terminal interface for live monitoring, and a `run` command for scripts.
 
-## Gereksinimler
+## Requirements
 
-- Go 1.24 veya üstü
-- Kullanılacak CLI'lar kurulu ve giriş yapılmış olmalı:
+- Go 1.24.7 or later
+- The CLIs you want to use, installed and signed in:
 
-| Provider | Binary | Giriş |
+| Provider | Binary | Sign-in |
 |---|---|---|
-| `claude` | `claude` | `claude` çalıştırıp giriş yap |
+| `claude` | `claude` | run `claude` and sign in |
 | `codex` | `codex` | `codex login` |
-| `antigravity` | `agy` | `agy` çalıştırıp giriş yap |
+| `antigravity` | `agy` | run `agy` and sign in |
 
-Hepsinin kurulu olması gerekmez; kullanmadığını config'de `enabled: false` yap.
+You don't need all of them; set `enabled: false` in the config for the ones you don't use.
 
-## Kurulum
+## Installation
 
 ```sh
-git clone git@github.com:AhmetcanOgz/multiagent.git
+git clone https://github.com/AhmetcanOgz/multiagent.git
 cd multiagent
 go build -o multiagent ./cmd/multiagent
-./multiagent init     # örnek multiagent.yaml oluşturur
-./multiagent check    # config'i ve CLI'ları doğrular
+./multiagent init     # writes a sample multiagent.yaml
+./multiagent check    # validates the config and the CLIs
 ```
 
-Klonlamadan kurmak için: repo private olduğundan `GOPRIVATE` gerekir, ayrıca Go modülü HTTPS ile
-çektiği için GitHub adresini SSH'a yönlendirmek gerekir (GitHub'da SSH anahtarın tanımlı olmalı):
+To install without cloning:
 
 ```sh
-git config --global url."git@github.com:".insteadOf "https://github.com/"
-GOPRIVATE=github.com/AhmetcanOgz go install github.com/AhmetcanOgz/multiagent/cmd/multiagent@latest
+go install github.com/AhmetcanOgz/multiagent/cmd/multiagent@latest
 ```
 
-## Kullanım
+## Usage
 
 ```sh
 ./multiagent                       # TUI
-./multiagent run "görev"           # arayüzsüz: log stderr'e, rapor stdout'a
-./multiagent run -v "görev"        # araç çağrılarını ve komutları da logla
-./multiagent -config baska.yaml    # farklı config dosyası
+./multiagent run "task"            # headless: log to stderr, report to stdout
+./multiagent run -v "task"         # also log tool calls and commands
+./multiagent -config other.yaml    # use another config file
 ```
 
-### Canlı ofis
+### Live office
 
-`-web` ile harness, agent'ların o an ne yaptığını tarayıcıda küçük bir piksel ofis olarak gösterir:
+With `-web`, the harness shows what the agents are doing right now as a small pixel-art office in the browser:
 
 ```sh
-./multiagent -web                  # TUI ile birlikte, http://127.0.0.1:7777
-./multiagent -web run "görev"      # headless modda da çalışır
+./multiagent -web                  # alongside the TUI, http://127.0.0.1:7777
+./multiagent -web run "task"       # works in headless mode too
 ```
 
-Her worker bir masada oturur; okurken, yazarken, komut çalıştırırken, doğrulama beklerken ya da limit
-molasındayken ne yaptığı konuşma balonunda görünür. Planlayıcı görevleri beyaz tahtaya yapışkan not olarak
-asar. Sayfa salt okunurdur, görevler yine terminalden verilir. Adres `-web-addr` ile değişir.
-Agent çalıştırmadan görmek için `http://127.0.0.1:7777/?demo` adresini aç.
+Each worker sits at a desk, and a speech bubble shows whether it is reading, writing, running a command, waiting
+for verification or on a rate-limit break. The planner pins the tasks to a whiteboard as sticky notes. The page is
+read-only; tasks are still given from the terminal. Change the address with `-web-addr`.
+To see it without running any agents, open `http://127.0.0.1:7777/?demo`.
 
-TUI tuşları: `enter` görev gönder, `tab` Log ve Rapor arasında geç, `ctrl+n` / `ctrl+p` görev seç,
-`ctrl+x` seçili görevi iptal et, `ctrl+c` çık.
+TUI keys: `enter` submits a task, `tab` switches between Log and Report, `ctrl+n` / `ctrl+p` select a task,
+`ctrl+x` cancels the selected task, `ctrl+c` quits.
 
-Görevin başına önek koyarak planlamayı yönlendirebilirsin:
+Prefix a task to control planning:
 
-- `plan: ...` görev kısa olsa da planlayıcıyı çalıştırır.
-- `tek: ...` görevi bölmeden tek agent'a verir.
+- `plan: ...` runs the planner even if the task is short.
+- `single: ...` gives the task to a single agent without splitting it.
 
-Önek yoksa `planner.min_words` kelimeden kısa, tek satırlık ve numaralı madde içermeyen görevler
-planlayıcıya gitmez.
+Without a prefix, single-line tasks that are shorter than `planner.min_words` words and contain no numbered items
+skip the planner.
 
-## Konfigürasyon
+## Configuration
 
-Ayarlar çalışma dizinindeki `multiagent.yaml` dosyasından okunur. Tüm alanlar opsiyoneldir;
-açıklamalı tam şablon [cmd/multiagent/example.yaml](cmd/multiagent/example.yaml) dosyasındadır.
+Settings are read from `multiagent.yaml` in the working directory. All fields are optional; the full annotated
+template is in [cmd/multiagent/example.yaml](cmd/multiagent/example.yaml).
 
 ```yaml
-workdir: ~/projelerim/bir-repo      # agent'ların çalışacağı dizin
-verify: go test ./...               # her alt görevden sonra çalışan doğrulama
+workdir: ~/projects/my-repo         # where the agents work
+verify: go test ./...               # verification run after each subtask
 
-commands:                           # izinli kabuk komutu önekleri
+commands:                           # allowed shell command prefixes
   allow: [ls, cat, grep, go, gofmt, git status, git diff]
   deny: [sudo]
 
 planner:
-  provider: claude                  # none: görev bölünmez
+  provider: claude                  # none: the task is not split
 
 providers:
   claude:
@@ -115,68 +115,75 @@ providers:
     extra_args: [--mode, accept-edits]
 ```
 
-### Komut izinleri
+### Command permissions
 
-`commands` listesi kelime bazında önek eşleşmesiyle çalışır: `go` kuralı `go test ./...` komutuna izin verir,
-`gofmt` komutuna vermez. Liste her provider'a farklı uygulanır:
+The `commands` list matches prefixes word by word: the rule `go` allows `go test ./...` but not `gofmt`.
+It is applied differently for each provider:
 
-| Provider | Nasıl uygulanır |
+| Provider | How it is applied |
 |---|---|
-| `claude` | `--allowedTools` ve `--disallowedTools` flag'leri olarak verilir |
-| `antigravity` | Açılışta `~/.gemini/antigravity-cli/settings.json` dosyasıyla eşitlenir |
-| `codex` | Etkilenmez; sandbox ile sınırlanır (çalışma dizini dışına yazamaz, ağ kapalı) |
+| `claude` | Passed as `--allowedTools` and `--disallowedTools` flags |
+| `antigravity` | Synced into `~/.gemini/antigravity-cli/settings.json` at startup |
+| `codex` | Not affected; limited by its sandbox (no writes outside the working directory, no network) |
 
-Liste ayrıca Claude ve Antigravity agent'larına prompt'ta bildirilir.
+Antigravity's settings file is shared by all your projects. Without a `commands` section the harness leaves it
+alone; an explicitly empty list (`allow: []`) removes the rules it added earlier.
 
-İzin listesi bir sandbox değildir. `python`, `go run`, `dotnet test` gibi komutlar izinliyse agent'ın
-çalıştırdığı kod listeyle sınırlanmaz. Agent'ların çalıştığı dizinde gerçek veritabanına giden bağlantı
-bilgisi bulundurma.
+The Claude and Antigravity agents are also told about the list in their prompt.
 
-### Birden fazla hesap
+The allow list is not a sandbox. If commands such as `python`, `go run` or `dotnet test` are allowed, the code the
+agent runs through them is not restricted by the list. Don't keep credentials for a real database in the directory
+the agents work in.
 
-Claude ve Codex için her hesap ayrı bir dizinde giriş yapar ve `home:` ile tanımlanır:
+### Multiple accounts
+
+For Claude and Codex, each account signs in from its own directory, set with `home:`:
 
 ```yaml
 providers:
   claude:
     accounts:
-      - name: kisisel
-        home: ~/.claude-kisisel     # ilk kurulum: CLAUDE_CONFIG_DIR=~/.claude-kisisel claude
-      - name: is
-        home: ~/.claude-is
+      - name: personal
+        home: ~/.claude-personal    # first-time setup: CLAUDE_CONFIG_DIR=~/.claude-personal claude
+      - name: work
+        home: ~/.claude-work
 ```
 
-Antigravity tek hesapla çalışır.
+Antigravity works with a single account. Check each provider's terms before using more than one account.
 
-## Mimari
+## Architecture
 
-| Paket | Görev |
+| Package | Role |
 |---|---|
-| `internal/cli` | Her CLI'ı görev başına bir kez headless JSON modunda çalıştırır, event'leri ortak modele çevirir |
-| `internal/pool` | Lane (provider ve hesap) ile worker slot'larını yönetir |
-| `internal/limits` | Hesap bazlı circuit breaker ve genel bütçe |
-| `internal/orchestrator` | Planlama, DAG zamanlama, failover, doğrulama, rapor |
-| `internal/config` | YAML okuma, varsayılanlar, doğrulama |
-| `internal/tui` | Terminal arayüzü |
-| `internal/web` | Tarayıcıdaki canlı ofis görünümü |
-| `internal/testutil/fakecli` | Testler için üç CLI'ın formatını konuşan sahte CLI |
+| `internal/cli` | Runs each CLI once per task in headless JSON mode and maps its events to a common model |
+| `internal/pool` | Manages lanes (provider and account) and worker slots |
+| `internal/limits` | Per-account circuit breaker and global budget |
+| `internal/orchestrator` | Planning, DAG scheduling, failover, verification, report |
+| `internal/config` | YAML loading, defaults, validation |
+| `internal/tui` | Terminal interface |
+| `internal/web` | Live office view in the browser |
+| `internal/testutil/fakecli` | Fake CLI for tests that speaks all three CLIs' formats |
 
-CLI'lar etkileşimli modda TTY bekledikleri için uzun yaşayan process olarak sürülmez. Her tur ayrı bir
-process'tir; konuşma sürekliliği oturum kimliği ve resume ile sağlanır.
+The CLIs expect a TTY in interactive mode, so they are not driven as long-lived processes. Each turn is a separate
+process; the conversation continues through the session ID and resume.
 
-## Geliştirme
+## Development
 
 ```sh
 go test -race ./...
 ```
 
-Testler sahte CLI kullanır, gerçek hesap gerekmez.
+The tests use a fake CLI, so no real accounts are needed.
 
-## Bilinen sınırlar
+## Known limitations
 
-- Antigravity headless modda onay soramaz: izin listesinde olmayan bir komut turu keser. Harness aynı
-  oturuma dönüp agent'tan başka yol denemesini ister, ama bir deneme hakkı harcanır.
-- Antigravity aynı büyüklükteki işlerde Claude'a göre belirgin şekilde daha çok token harcar.
-- Codex sandbox'ında ağ kapalı olduğu için yeni paket indirilemez. Gerekirse `extra_args` içine
-  `-c sandbox_workspace_write.network_access=true` eklenir.
-- Claude abonelikte de API eşdeğeri maliyet raporlar; bu tutar faturalanmaz.
+- Antigravity cannot ask for approval in headless mode: a command that is not on the allow list ends the turn. The
+  harness goes back to the same session and asks the agent to try another way, but this uses up an attempt.
+- Antigravity uses noticeably more tokens than Claude for tasks of the same size.
+- The Codex sandbox has no network access, so new packages cannot be downloaded. If you need that, add
+  `-c sandbox_workspace_write.network_access=true` to `extra_args`.
+- Claude reports an API-equivalent cost even on a subscription; that amount is not billed.
+
+## License
+
+[MIT](LICENSE)

@@ -37,18 +37,18 @@ var exampleConfig []byte
 
 func main() {
 	if err := run(); err != nil {
-		fmt.Fprintln(os.Stderr, "hata:", err)
+		fmt.Fprintln(os.Stderr, "error:", err)
 		os.Exit(1)
 	}
 }
 
 func run() error {
-	cfgPath := flag.String("config", "", "konfigürasyon dosyası (varsayılan: ./multiagent.yaml)")
-	verboseFlag := flag.Bool("v", false, "agent'ların araç çağrılarını logla (TUI ve run)")
-	webFlag := flag.Bool("web", false, "agent'ları tarayıcıda canlı ofis olarak göster")
-	webAddr := flag.String("web-addr", "127.0.0.1:7777", "-web için dinlenecek adres")
+	cfgPath := flag.String("config", "", "config file (default: ./multiagent.yaml)")
+	verboseFlag := flag.Bool("v", false, "log the agents' tool calls (TUI and run)")
+	webFlag := flag.Bool("web", false, "show the agents as a live office in the browser")
+	webAddr := flag.String("web-addr", "127.0.0.1:7777", "listen address for -web")
 	flag.Usage = func() {
-		fmt.Fprintf(os.Stderr, "kullanım: multiagent [-config dosya] [-v] [-web] [run [-v] \"görev\" | check | init]\n\n")
+		fmt.Fprintf(os.Stderr, "usage: multiagent [-config file] [-v] [-web] [run [-v] \"task\" | check | init]\n\n")
 		flag.PrintDefaults()
 	}
 	flag.Parse()
@@ -63,7 +63,7 @@ func run() error {
 		return err
 	}
 	if path == "" {
-		path = "varsayılanlar"
+		path = "defaults"
 	}
 
 	if len(args) > 0 && args[0] == "check" {
@@ -83,7 +83,7 @@ func run() error {
 	verbose := *verboseFlag
 	if headless {
 		fs := flag.NewFlagSet("run", flag.ContinueOnError)
-		fs.BoolVar(&verbose, "v", verbose, "agent'ların araç çağrılarını logla")
+		fs.BoolVar(&verbose, "v", verbose, "log the agents' tool calls")
 		if err := fs.Parse(args[1:]); err != nil {
 			return err
 		}
@@ -98,19 +98,19 @@ func run() error {
 	if *webFlag {
 		ln, err := net.Listen("tcp", *webAddr)
 		if err != nil {
-			return fmt.Errorf("web arayüzü başlatılamadı: %w", err)
+			return fmt.Errorf("could not start the web interface: %w", err)
 		}
 		defer ln.Close()
 		go func() { _ = http.Serve(ln, web.Handler(o, cfg.WorkDir)) }()
 		url := "http://" + ln.Addr().String()
-		fmt.Fprintln(os.Stderr, "ofis:", url)
-		title += "   ofis: " + url
+		fmt.Fprintln(os.Stderr, "office:", url)
+		title += "   office: " + url
 	}
 
 	if headless {
 		task := strings.TrimSpace(strings.Join(args[1:], " "))
 		if task == "" {
-			return errors.New(`görev boş: multiagent run "yapılacak iş"`)
+			return errors.New(`empty task: multiagent run "what to do"`)
 		}
 		ji := o.Execute(ctx, task)
 		fmt.Println(ji.Report)
@@ -121,7 +121,7 @@ func run() error {
 	}
 	if len(args) > 0 {
 		flag.Usage()
-		return fmt.Errorf("bilinmeyen komut %q", args[0])
+		return fmt.Errorf("unknown command %q", args[0])
 	}
 	return tui.Run(ctx, o, title)
 }
@@ -190,10 +190,14 @@ func build(cfg *config.Config, log *orchestrator.LogBuffer, verbose bool) *orche
 	}, log)
 }
 
-// syncAntigravity commands listesini agy'nin ayar dosyasıyla eşitler.
+// syncAntigravity commands listesini agy'nin ayar dosyasıyla eşitler. Dosya tüm projelerde ortak olduğu için
+// commands yazılmamışsa dokunmaz; açıkça boş yazılan liste (allow: []) daha önce eklenen kuralları siler.
 func syncAntigravity(cfg *config.Config) {
 	p, ok := cfg.Providers["antigravity"]
 	if !ok || !p.IsEnabled() {
+		return
+	}
+	if cfg.Commands.Allow == nil && cfg.Commands.Deny == nil {
 		return
 	}
 	// agy hiç kurulmadıysa ayar dizinini biz oluşturmayalım.
@@ -204,9 +208,9 @@ func syncAntigravity(cfg *config.Config) {
 	added, removed, err := cli.SyncAntigravityPermissions(path, cfg.Commands.Allow, cfg.Commands.Deny)
 	switch {
 	case err != nil:
-		fmt.Fprintf(os.Stderr, "uyarı: antigravity izinleri yazılamadı: %v\n", err)
+		fmt.Fprintf(os.Stderr, "warning: could not write antigravity permissions: %v\n", err)
 	case added+removed > 0:
-		fmt.Fprintf(os.Stderr, "antigravity izinleri: %d kural eklendi, %d kural silindi (%s)\n", added, removed, path)
+		fmt.Fprintf(os.Stderr, "antigravity permissions: %d rules added, %d rules removed (%s)\n", added, removed, path)
 	}
 }
 
@@ -241,14 +245,14 @@ func checkBinaries(cfg *config.Config) error {
 		}
 	}
 	if len(missing) > 0 {
-		return fmt.Errorf("CLI bulunamadı: %s\nKur ya da config'de \"enabled: false\" yap. Ayrıntı: multiagent check",
+		return fmt.Errorf("CLI not found: %s\nInstall it or set \"enabled: false\" in the config. Details: multiagent check",
 			strings.Join(missing, ", "))
 	}
 	return nil
 }
 
 func check(cfg *config.Config, path string) error {
-	fmt.Printf("konfigürasyon: %s\nworkdir: %s\npriority: %s\n\n", path, cfg.WorkDir, strings.Join(cfg.Priority, " → "))
+	fmt.Printf("config: %s\nworkdir: %s\npriority: %s\n\n", path, cfg.WorkDir, strings.Join(cfg.Priority, " → "))
 	bad := false
 	for _, n := range providerOrder(cfg) {
 		pc := cfg.Providers[n]
@@ -256,31 +260,31 @@ func check(cfg *config.Config, path string) error {
 		loc, err := exec.LookPath(bin)
 		status := "ok  " + loc
 		if err != nil {
-			status, bad = "YOK "+bin, true
+			status, bad = "MISSING "+bin, true
 		}
 		model := pc.Model
 		if model == "" {
-			model = "CLI varsayılanı"
+			model = "CLI default"
 		}
-		fmt.Printf("%-7s %s\n        model: %s, hesap başına %d agent\n", n, status, model, pc.Agents)
+		fmt.Printf("%-7s %s\n        model: %s, agents per account: %d\n", n, status, model, pc.Agents)
 		for _, a := range pc.Accounts {
-			fmt.Printf("        hesap %-10s %s\n", a.Name, strings.Join(a.EnvList(), " "))
+			fmt.Printf("        account %-10s %s\n", a.Name, strings.Join(a.EnvList(), " "))
 		}
 	}
 	if cfg.Planner.Provider == "none" {
-		fmt.Println("\nplanlayıcı: kapalı (görevler bölünmez)")
+		fmt.Println("\nplanner: off (tasks are not split)")
 	} else {
-		fmt.Printf("\nplanlayıcı: %s/%s model=%q, %d kelimeden kısa görevlerde atlanır\n",
+		fmt.Printf("\nplanner: %s/%s model=%q, skipped for tasks shorter than %d words\n",
 			cfg.Planner.Provider, cfg.Planner.Account, cfg.Planner.Model, *cfg.Planner.MinWords)
 	}
 	if cfg.Verify != "" {
-		fmt.Printf("doğrulama: %s\n", cfg.Verify)
+		fmt.Printf("verify: %s\n", cfg.Verify)
 	}
 	if n, d := len(cfg.Commands.Allow), len(cfg.Commands.Deny); n+d > 0 {
-		fmt.Printf("komut izinleri: %d izinli, %d yasak önek (claude ve antigravity)\n", n, d)
+		fmt.Printf("command permissions: %d allowed, %d denied prefixes (claude and antigravity)\n", n, d)
 	}
 	if bad {
-		return errors.New("bazı CLI'lar eksik")
+		return errors.New("some CLIs are missing")
 	}
 	return nil
 }
@@ -288,11 +292,11 @@ func check(cfg *config.Config, path string) error {
 func writeExample() error {
 	const name = "multiagent.yaml"
 	if _, err := os.Stat(name); err == nil {
-		return fmt.Errorf("%s zaten var", name)
+		return fmt.Errorf("%s already exists", name)
 	}
 	if err := os.WriteFile(name, exampleConfig, 0o644); err != nil {
 		return err
 	}
-	fmt.Println(name, "oluşturuldu")
+	fmt.Println(name, "created")
 	return nil
 }

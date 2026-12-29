@@ -71,7 +71,7 @@ func (Antigravity) ParseLine(line []byte) []Event {
 		if str(r, "status") != "SUCCESS" {
 			ev.IsError, ev.Text = true, str(r, "error")
 		} else if denied := deniedActions(r); ev.Text == "" && denied != "" {
-			ev.IsError, ev.Denied, ev.Text = true, true, "izin reddedildi (headless modda onay sorulamaz): "+denied
+			ev.IsError, ev.Denied, ev.Text = true, true, "permission denied (cannot ask for approval in headless mode): "+denied
 		}
 		if ev.IsError && LooksRateLimited(ev.Text) {
 			ev.RateLimit = &RateLimitInfo{Limited: true}

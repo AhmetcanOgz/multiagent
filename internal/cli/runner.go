@@ -32,10 +32,10 @@ func (r Result) RateLimited() bool {
 }
 
 // ErrNoResult process çıktı ama tamamlanmış bir tur raporlamadı.
-var ErrNoResult = errors.New("cli: process sonuç event'i göndermeden çıktı")
+var ErrNoResult = errors.New("cli: process exited without sending a result event")
 
 // ErrNotStarted CLI process'i hiç başlatılamadı (binary yok, çalıştırma izni yok); tekrar denemek anlamsız.
-var ErrNotStarted = errors.New("cli: process başlatılamadı")
+var ErrNotStarted = errors.New("cli: process could not be started")
 
 // maxLine bir JSONL satırı için üst sınır. Araç çıktıları büyük olabilir.
 const maxLine = 16 << 20
@@ -64,7 +64,7 @@ func Run(ctx context.Context, a Adapter, req Request, onEvent func(Event)) (Resu
 
 	start := time.Now()
 	if err := cmd.Start(); err != nil {
-		return Result{}, fmt.Errorf("%s başlatılamadı: %w: %w", bin, ErrNotStarted, err)
+		return Result{}, fmt.Errorf("could not start %s: %w: %w", bin, ErrNotStarted, err)
 	}
 
 	var (
@@ -104,7 +104,7 @@ func Run(ctx context.Context, a Adapter, req Request, onEvent func(Event)) (Resu
 				if ev.Denied {
 					res.Denied = lastTool
 					if res.Denied == "" {
-						res.Denied = "bilinmeyen komut"
+						res.Denied = "unknown command"
 					}
 				}
 				res.CostUSD += ev.CostUSD
@@ -140,7 +140,7 @@ func Run(ctx context.Context, a Adapter, req Request, onEvent func(Event)) (Resu
 		return res, ctx.Err()
 	}
 	if scanErr != nil {
-		return res, fmt.Errorf("çıktı okunamadı: %w", scanErr)
+		return res, fmt.Errorf("could not read output: %w", scanErr)
 	}
 
 	// stderr'de limit izi varsa ve event'lerde yoksa yakala.

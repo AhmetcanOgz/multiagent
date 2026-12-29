@@ -144,7 +144,7 @@ func (b *Breaker) Observe(key string, res cli.Result, err error) {
 		l.fails++
 		if l.fails >= b.cfg.FailureThreshold {
 			l.openUntil = b.now().Add(b.nextBackoff(l))
-			l.reason = fmt.Sprintf("%d ardışık hata", l.fails)
+			l.reason = fmt.Sprintf("%d consecutive errors", l.fails)
 		}
 	default:
 		l.fails = 0

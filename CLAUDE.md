@@ -2,7 +2,7 @@
 
 Multi-agent harness in Go (inspired by Munder Difflin). An orchestrator ("planner") splits a task
 into subtasks and runs them in parallel on terminal coding agents: Claude Code, Codex CLI, Antigravity CLI.
-The user talks Turkish; reply in Turkish. Code comments are Turkish. Prompts sent to agents are English.
+The user talks Turkish; reply in Turkish. Code comments are Turkish; everything the user sees (TUI, web office, logs, errors, `example.yaml`) is English. Prompts sent to agents are English.
 No em dashes in prose.
 
 ## Commands
@@ -39,7 +39,7 @@ No em dashes in prose.
     On failure the worker is kept, its session is resumed with the output, and an attempt is consumed.
   - Single-subtask jobs skip synthesis; the subtask prompt asks the agent to summarize in the user's language.
   - `planner.min_words` (default 12, 0 = always plan): shorter single-line tasks without numbered items skip the
-    planner. Task prefixes override it: `plan: ...` forces planning, `tek: ...` forces a single subtask.
+    planner. Task prefixes override it: `plan: ...` forces planning, `single: ...` (old alias `tek:`) forces a single subtask.
   - Verify runs are serialized. If verify fails while other subtasks of the job have an agent turn running, it waits
     for them and re-runs once before blaming the subtask.
   - A CLI that cannot start (`cli.ErrNotStarted`) marks that lane broken for the subtask and fails over to another
@@ -48,7 +48,7 @@ No em dashes in prose.
     telling the agent which command was denied; it consumes an attempt and does not count against the breaker.
   - `commands.allow` / `commands.deny` (top-level config): single source for shell command prefixes. Becomes
     `--allowedTools`/`--disallowedTools` for claude (appended last), is synced into agy's settings.json at startup
-    (rules it added earlier and that left the config are removed; tracked in `multiagent-managed.json` next to it), and is told to the agent in the prompt (`Lane.AllowedCommands`). Codex is unaffected (sandbox).
+    (rules it added earlier and that left the config are removed; tracked in `multiagent-managed.json` next to it; no `commands` section = file untouched, `allow: []` = rules cleared), and is told to the agent in the prompt (`Lane.AllowedCommands`). Codex is unaffected (sandbox).
   - `-v` (global or `run -v`) logs each tool call with its command line, in the TUI log too.
 - `internal/config`: YAML (goccy/go-yaml, strict). Multiple accounts per provider via
   `CLAUDE_CONFIG_DIR` / `CODEX_HOME` (`home:` shortcut; not supported for antigravity).

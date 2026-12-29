@@ -36,7 +36,7 @@ func TestSubmitAndShowReport(t *testing.T) {
 	m = send(m, tea.WindowSizeMsg{Width: 120, Height: 30}, tickMsg{})
 
 	view := ansi.Strip(m.View())
-	for _, want := range []string{"AGENTS", "codex-a-1", "codex-a-2", "codex/a ok", "henüz görev yok"} {
+	for _, want := range []string{"AGENTS", "codex-a-1", "codex-a-2", "codex/a ok", "no tasks yet"} {
 		if !strings.Contains(view, want) {
 			t.Fatalf("ekranda %q yok:\n%s", want, view)
 		}

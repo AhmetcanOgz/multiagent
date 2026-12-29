@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="tr">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>multiagent ofisi</title>
+<title>multiagent office</title>
 <style>
   :root {
     --bg: #14121c; --panel: #1d1a29; --line: #2e2a40; --text: #e8e4f4; --dim: #8e88a8;
@@ -74,7 +74,7 @@
   </header>
   <div id="stageWrap"><div id="stage"><canvas id="c" width="384" height="216"></canvas><div id="overlay"></div></div></div>
   <aside>
-    <h3>Görevler</h3>
+    <h3>Tasks</h3>
     <div id="jobs"></div>
     <h3>Log</h3>
     <div id="log"></div>
@@ -261,13 +261,13 @@ function toolIcon(text) {
   if (/mcp/.test(s)) return "🔌";
   return "🛠️";
 }
-function clean(act) { return act.replace(/^araç: /, "").replace(/^(Bash|run_command|command_execution): /, "$ "); }
+function clean(act) { return act.replace(/^tool: /, "").replace(/^(Bash|run_command|command_execution): /, "$ "); }
 
 function actorFor(w, i, isPlanner) {
   let a = actors.get(w.ID);
   if (!a) {
     const h = hash(w.ID);
-    a = { id: w.ID, seed: h % 1000, name: isPlanner ? "Şef" : NAMES[i % NAMES.length], hair: HAIR[h % HAIR.length], skin: SKIN[(h >>> 4) % SKIN.length],
+    a = { id: w.ID, seed: h % 1000, name: isPlanner ? "Chief" : NAMES[i % NAMES.length], hair: HAIR[h % HAIR.length], skin: SKIN[(h >>> 4) % SKIN.length],
       style: (h >>> 7) % 3, color: PROV[w.Provider] || "#9aa", boss: isPlanner, idleSince: performance.now(), failAt: 0, lastTasks: w.Stats.Tasks, lastFails: w.Stats.Failures };
     actors.set(w.ID, a);
   }
@@ -285,20 +285,20 @@ function view(now, w, a, isPlanner) {
   if (busy) {
     a.idleSince = now;
     const kind = w.ActivityKind, act = w.Activity || "";
-    if (isPlanner && /\/plan$/.test(w.Task || "")) { o.away = true; bubble = "📋 planlıyor"; sub = "planlama"; }
-    else if (kind === "tool") { o.typing = !/📖|🔎/.test(toolIcon(act)); o.papers = true; o.look = ((now / 600) | 0) % 2 ? 1 : -1; bubble = toolIcon(act) + " " + clean(act); sub = "çalışıyor"; }
-    else if (kind === "verify") { o.papers = true; bubble = "✅ " + act; sub = "doğruluyor"; o.look = ((now / 500) | 0) % 2 ? 1 : -1; }
-    else if (kind === "wait") { bubble = "⏳ " + act; sub = "bekliyor"; }
-    else if (kind === "text") { o.typing = true; bubble = "💬 " + act; cls = "think"; sub = isPlanner && /\/rapor$/.test(w.Task || "") ? "rapor yazıyor" : "yazıyor"; }
-    else { o.typing = true; bubble = "✨ başlıyor"; sub = "başlıyor"; }
+    if (isPlanner && /\/plan$/.test(w.Task || "")) { o.away = true; bubble = "📋 planning"; sub = "planning"; }
+    else if (kind === "tool") { o.typing = !/📖|🔎/.test(toolIcon(act)); o.papers = true; o.look = ((now / 600) | 0) % 2 ? 1 : -1; bubble = toolIcon(act) + " " + clean(act); sub = "working"; }
+    else if (kind === "verify") { o.papers = true; bubble = "✅ " + act; sub = "verifying"; o.look = ((now / 500) | 0) % 2 ? 1 : -1; }
+    else if (kind === "wait") { bubble = "⏳ " + act; sub = "waiting"; }
+    else if (kind === "text") { o.typing = true; bubble = "💬 " + act; cls = "think"; sub = isPlanner && /\/report$/.test(w.Task || "") ? "writing report" : "writing"; }
+    else { o.typing = true; bubble = "✨ starting"; sub = "starting"; }
   } else if (cooling) {
     const left = Math.max(0, (new Date(lane.OpenUntil) - Date.now()) / 1000);
-    o.sad = true; bubble = "☕ mola" + (left > 0 ? " · " + (left > 90 ? Math.ceil(left / 60) + " dk" : Math.ceil(left) + " sn") : ""); sub = "limit";
+    o.sad = true; bubble = "☕ break" + (left > 0 ? " · " + (left > 90 ? Math.ceil(left / 60) + " min" : Math.ceil(left) + " s") : ""); sub = "limit";
   } else if (now - a.failAt < 6000 && w.LastErr) {
-    o.sad = true; bubble = "💥 " + w.LastErr; cls = "bad"; sub = "hata";
+    o.sad = true; bubble = "💥 " + w.LastErr; cls = "bad"; sub = "error";
   } else if (now - a.idleSince > 25000) {
-    o.sleep = true; bubble = ["z", "zz", "zzz"][((now / 700) | 0) % 3]; cls = "zzz"; sub = "uyukluyor";
-  } else { sub = "boşta"; o.look = ((now / 2600 + a.seed) | 0) % 3 - 1; }
+    o.sleep = true; bubble = ["z", "zz", "zzz"][((now / 700) | 0) % 3]; cls = "zzz"; sub = "dozing";
+  } else { sub = "idle"; o.look = ((now / 2600 + a.seed) | 0) % 3 - 1; }
   return { o, bubble, cls, sub };
 }
 
@@ -361,27 +361,27 @@ function frame(now) {
 }
 
 // ---------------------------------------------------------------- yan panel
-const STATE_TR = { planning: "planlanıyor", pending: "sırada", waiting: "bekliyor", running: "çalışıyor", synthesizing: "rapor", done: "bitti", failed: "başarısız", skipped: "atlandı", cancelled: "iptal" };
+const STATE_LABEL = { planning: "planning", pending: "queued", waiting: "waiting", running: "running", synthesizing: "reporting", done: "done", failed: "failed", skipped: "skipped", cancelled: "cancelled" };
 const open = new Set();
 function renderPanel() {
   const s = state;
   document.getElementById("workdir").textContent = s.WorkDir || "";
   const busy = (s.Workers || []).filter(w => w.Status === "busy").length;
-  document.getElementById("busy").textContent = `${busy}/${(s.Workers || []).length} çalışıyor`;
+  document.getElementById("busy").textContent = `${busy}/${(s.Workers || []).length} busy`;
   const tok = s.Tokens >= 1000 ? (s.Tokens / 1000).toFixed(1) + "k" : s.Tokens;
-  document.getElementById("spend").textContent = `$${(s.SpentUSD || 0).toFixed(2)} · ${tok} token`;
+  document.getElementById("spend").textContent = `$${(s.SpentUSD || 0).toFixed(2)} · ${tok} tokens`;
   const jobs = document.getElementById("jobs");
   const html = [...(s.Jobs || [])].reverse().map(j => {
     const subs = (j.Subtasks || []).map(st => {
       const a = actors.get(st.WorkerID);
-      return `<div class="st" title="${esc(st.Err || st.Title)}"><span class="dot s-${st.State}"></span><span class="n">${esc(st.Title || st.ID)}</span><span class="w">${a ? esc(a.name) : STATE_TR[st.State] || ""}</span></div>`;
+      return `<div class="st" title="${esc(st.Err || st.Title)}"><span class="dot s-${st.State}"></span><span class="n">${esc(st.Title || st.ID)}</span><span class="w">${a ? esc(a.name) : STATE_LABEL[st.State] || ""}</span></div>`;
     }).join("");
-    const rep = j.Report ? `<details data-id="${esc(j.ID)}" ${open.has(j.ID) ? "open" : ""}><summary>rapor</summary><pre>${esc(j.Report)}</pre></details>` : "";
-    return `<div class="job"><div class="t"><span class="badge b-${j.State}">${STATE_TR[j.State] || j.State}</span><span title="${esc(j.Task)}">${esc(j.Task)}</span></div>${subs}${rep}</div>`;
-  }).join("") || `<div class="empty">Henüz görev yok. Görevleri terminaldeki arayüzden ver.</div>`;
+    const rep = j.Report ? `<details data-id="${esc(j.ID)}" ${open.has(j.ID) ? "open" : ""}><summary>report</summary><pre>${esc(j.Report)}</pre></details>` : "";
+    return `<div class="job"><div class="t"><span class="badge b-${j.State}">${STATE_LABEL[j.State] || j.State}</span><span title="${esc(j.Task)}">${esc(j.Task)}</span></div>${subs}${rep}</div>`;
+  }).join("") || `<div class="empty">No tasks yet. Give tasks from the terminal interface.</div>`;
   if (jobs.dataset.h !== html) { jobs.innerHTML = html; jobs.dataset.h = html; }
   const log = document.getElementById("log"), stick = log.scrollTop + log.clientHeight >= log.scrollHeight - 8;
-  const lh = (s.Log || []).map(e => `<div title="${esc(e.Text)}"><time>${new Date(e.Time).toLocaleTimeString("tr-TR")}</time>${esc(e.Text)}</div>`).join("");
+  const lh = (s.Log || []).map(e => `<div title="${esc(e.Text)}"><time>${new Date(e.Time).toLocaleTimeString("en-GB")}</time>${esc(e.Text)}</div>`).join("");
   if (log.dataset.h !== lh) { log.innerHTML = lh; log.dataset.h = lh; if (stick) log.scrollTop = log.scrollHeight; }
 }
 document.getElementById("jobs").addEventListener("toggle", e => { const id = e.target.dataset && e.target.dataset.id; if (id) e.target.open ? open.add(id) : open.delete(id); }, true);
@@ -394,7 +394,7 @@ async function poll() {
     transitions(performance.now()); renderPanel();
   } catch (e) { connected = false; }
   const c = document.getElementById("conn");
-  c.textContent = DEMO ? "demo" : connected ? "canlı" : "bağlantı yok"; c.className = "pill" + (DEMO ? " demo" : connected ? "" : " off");
+  c.textContent = DEMO ? "demo" : connected ? "live" : "disconnected"; c.className = "pill" + (DEMO ? " demo" : connected ? "" : " off");
   setTimeout(poll, DEMO ? 250 : 500);
 }
 
@@ -404,27 +404,27 @@ function demoState() {
   const t = (Date.now() - demoT0) / 1000, cyc = t % 44, usage = n => ({ InputTokens: n, OutputTokens: n / 5 | 0, CachedTokens: 0 });
   const mk = (id, prov, status, kind, act, task, extra) => Object.assign({ ID: id, Lane: prov + "/default", Provider: prov, Model: "", Status: status, Task: task || "", Activity: act || "", ActivityKind: kind || "", LastErr: "", Stats: { Tasks: 1, Failures: 0, Usage: usage(1200), CostUSD: 0.1 } }, extra || {});
   const phase = (a, b) => cyc >= a && cyc < b;
-  const planner = mk("planner", "claude", "idle", phase(0, 6) ? "text" : phase(36, 41) ? "text" : "", phase(0, 6) ? "Splitting the task into subtasks" : phase(36, 41) ? "İşlerin özetini yazıyorum" : "", phase(0, 6) ? "job-1/plan" : phase(36, 41) ? "job-1/rapor" : "");
-  const steps = [["tool", "araç: Read"], ["tool", "araç: Grep"], ["text", "Store yapısına öncelik alanı ekliyorum"], ["tool", "araç: Edit"], ["tool", "araç: Bash: go test ./..."], ["verify", "doğrulama: go test ./..."]];
+  const planner = mk("planner", "claude", "idle", phase(0, 6) ? "text" : phase(36, 41) ? "text" : "", phase(0, 6) ? "Splitting the task into subtasks" : phase(36, 41) ? "Writing up what was done" : "", phase(0, 6) ? "job-1/plan" : phase(36, 41) ? "job-1/report" : "");
+  const steps = [["tool", "tool: Read"], ["tool", "tool: Grep"], ["text", "Adding a priority field to the store"], ["tool", "tool: Edit"], ["tool", "tool: Bash: go test ./..."], ["verify", "verify: go test ./..."]];
   const at = off => steps[Math.min(steps.length - 1, Math.max(0, ((cyc - 6 - off) / 4.2) | 0))];
   const w = [];
   const run = (id, prov, from, to, off) => { if (phase(from, to)) { const s = at(off); return mk(id, prov, "busy", s[0], s[1], "job-1/st"); } return mk(id, prov, "idle"); };
   w.push(run("claude-default-1", "claude", 6, 32, 0));
   w.push(run("claude-default-2", "claude", 6, 26, 1.5));
-  const cx = phase(6, 14) ? mk("codex-default-1", "codex", "busy", "tool", "araç: command_execution: dotnet test", "job-1/st") : phase(14, 24) ? mk("codex-default-1", "codex", "idle", "", "", "", { LastErr: "You've hit your usage limit" }) : run("codex-default-1", "codex", 24, 36, 18);
+  const cx = phase(6, 14) ? mk("codex-default-1", "codex", "busy", "tool", "tool: command_execution: dotnet test", "job-1/st") : phase(14, 24) ? mk("codex-default-1", "codex", "idle", "", "", "", { LastErr: "You've hit your usage limit" }) : run("codex-default-1", "codex", 24, 36, 18);
   w.push(cx);
-  w.push(phase(8, 20) ? mk("antigravity-default-1", "antigravity", "busy", cyc < 14 ? "tool" : "wait", cyc < 14 ? "araç: run_command: pytest -q" : "diğer agent'lar bekleniyor", "job-1/st") : mk("antigravity-default-1", "antigravity", "idle"));
+  w.push(phase(8, 20) ? mk("antigravity-default-1", "antigravity", "busy", cyc < 14 ? "tool" : "wait", cyc < 14 ? "tool: run_command: pytest -q" : "waiting for other agents", "job-1/st") : mk("antigravity-default-1", "antigravity", "idle"));
   const stS = (from, to) => cyc < from ? "pending" : cyc < to ? "running" : "done";
   const subs = cyc < 6 ? [] : [
-    { ID: "st-1", Title: "Öncelik alanını ekle", WorkerID: "claude-default-1", State: stS(6, 32) },
-    { ID: "st-2", Title: "Testleri güncelle", WorkerID: "claude-default-2", State: stS(6, 26) },
-    { ID: "st-3", Title: "CLI komutunu yaz", WorkerID: "codex-default-1", State: cyc < 6 ? "pending" : cyc < 14 ? "running" : cyc < 24 ? "waiting" : cyc < 36 ? "running" : "done" },
-    { ID: "st-4", Title: "README'yi güncelle", WorkerID: "antigravity-default-1", State: cyc < 8 ? "pending" : cyc < 20 ? "running" : "done" },
+    { ID: "st-1", Title: "Add the priority field", WorkerID: "claude-default-1", State: stS(6, 32) },
+    { ID: "st-2", Title: "Update the tests", WorkerID: "claude-default-2", State: stS(6, 26) },
+    { ID: "st-3", Title: "Write the CLI command", WorkerID: "codex-default-1", State: cyc < 6 ? "pending" : cyc < 14 ? "running" : cyc < 24 ? "waiting" : cyc < 36 ? "running" : "done" },
+    { ID: "st-4", Title: "Update the README", WorkerID: "antigravity-default-1", State: cyc < 8 ? "pending" : cyc < 20 ? "running" : "done" },
   ];
-  const job = { ID: "job-1", Task: "Todo'lara öncelik alanı ekle, testleri ve README'yi güncelle", State: cyc < 6 ? "planning" : cyc < 36 ? "running" : cyc < 41 ? "synthesizing" : "done", Subtasks: subs, Report: cyc >= 41 ? "Dört alt görev tamamlandı. Testler geçiyor." : "" };
+  const job = { ID: "job-1", Task: "Add a priority field to todos, update the tests and the README", State: cyc < 6 ? "planning" : cyc < 36 ? "running" : cyc < 41 ? "synthesizing" : "done", Subtasks: subs, Report: cyc >= 41 ? "All four subtasks are done. The tests pass." : "" };
   const lanes = [{ Key: "claude/default", State: "ok" }, { Key: "codex/default", State: phase(14, 24) ? "cooldown" : "ok", OpenUntil: new Date(demoT0 + (Math.floor(t / 44) * 44 + 24) * 1000).toISOString() }, { Key: "antigravity/default", State: "ok" }];
-  const log = [["job-1 başladı"], ["job-1: 4 alt görev"], ["job-1/st-1 → claude-default-1 (deneme 1)"], ["job-1/st-3 → codex-default-1 (deneme 1)"]].map((x, i) => ({ Time: new Date(demoT0 + i * 1500).toISOString(), Text: x[0] }));
-  return { Workers: w, Planner: planner, Jobs: [job], Lanes: lanes, SpentUSD: t * 0.004, Tokens: (t * 310) | 0, WorkDir: "~/projelerim/deneme-repo (demo)", Log: log };
+  const log = [["job-1 started"], ["job-1: subtasks: 4"], ["job-1/st-1 → claude-default-1 (attempt 1)"], ["job-1/st-3 → codex-default-1 (attempt 1)"]].map((x, i) => ({ Time: new Date(demoT0 + i * 1500).toISOString(), Text: x[0] }));
+  return { Workers: w, Planner: planner, Jobs: [job], Lanes: lanes, SpentUSD: t * 0.004, Tokens: (t * 310) | 0, WorkDir: "~/projects/sample-repo (demo)", Log: log };
 }
 
 resize(); poll(); requestAnimationFrame(frame);
